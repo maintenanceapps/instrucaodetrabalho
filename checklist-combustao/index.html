@@ -84,9 +84,14 @@ summary .cnt.done{background:var(--okbg);color:var(--ok)}
 .empty{font-size:12.5px;color:var(--muted);padding:8px 0}
 /* barra inferior */
 .act{position:fixed;left:0;right:0;bottom:0;z-index:20;background:#fff;border-top:1px solid var(--line);padding:8px 10px calc(8px + env(safe-area-inset-bottom));display:flex;gap:6px;justify-content:center}
-.act .btn{flex:1;max-width:220px;padding:8px 6px}
+.act .btn{flex:1;max-width:420px;padding:10px 6px;font-size:14px}
 .toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);background:var(--ink);color:#fff;font-size:13px;padding:7px 14px;border-radius:6px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30}
 .toast.on{opacity:1}
+.pdfbox{display:none;position:fixed;left:10px;right:10px;bottom:64px;z-index:25;background:#fff;border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:8px;padding:10px 12px;box-shadow:0 4px 14px rgba(0,0,0,.12)}
+.pdfbox.on{display:flex;gap:10px;align-items:center}
+.pdfbox .tx{flex:1;min-width:0;font-size:12.5px;color:var(--muted)}
+.pdfbox .tx b{display:block;font-size:14px;color:var(--ink);word-break:break-all}
+.pdfbox a{text-decoration:none}
 </style>
 </head>
 <body>
@@ -137,7 +142,7 @@ summary .cnt.done{background:var(--okbg);color:var(--ok)}
     <div class="tcard">
       <div class="lb">Registro fotográfico</div>
       <div class="tt">Fotos do check list</div>
-      <div class="ds">As fotos saem em um relatório separado do check list.</div>
+      <div class="ds">As fotos saem em páginas próprias, no mesmo PDF do check list.</div>
     </div>
     <div class="grp">Nova foto</div>
     <div class="box" style="display:flex;flex-direction:column;gap:8px">
@@ -168,10 +173,12 @@ summary .cnt.done{background:var(--okbg);color:var(--ok)}
 </main>
 
 <div class="act">
-  <button class="btn" id="bSalvar">Salvar</button>
-  <button class="btn pri" id="bRel">Relatório check list</button>
-  <button class="btn acc" id="bRelF">Relatório fotos</button>
+  <button class="btn pri" id="bPDF">Salvar e gerar PDF</button>
 </div>
+<div class="pdfbox" id="pdfBox"><span class="ic" style="flex:0 0 20px;height:20px;border-radius:50%;background:var(--okbg);color:var(--ok);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700">✓</span>
+  <div class="tx"><b id="pdfNome"></b>Check list salvo no histórico e PDF baixado. Se não baixou, toque em Abrir PDF.</div>
+  <a class="btn acc sm" id="pdfLink" target="_blank" rel="noopener">Abrir PDF</a>
+  <button class="btn sm" id="pdfFechar">✕</button></div>
 <div class="toast" id="toast"></div>
 
 <script src="pdf-lib.min.js"></script>
@@ -459,10 +466,10 @@ $('#fotoList').onclick = e => {
 };
 
 /* ---------- salvar / histórico ---------- */
-$('#bSalvar').onclick = async () => {
-  try{ await kvSet('h:'+S.id, JSON.parse(JSON.stringify(S))); await kvSet('draft', S); toast('Check list salvo no histórico'); }
-  catch(_){ toast('Erro ao salvar: memória do aparelho cheia?'); }
-};
+async function salvarHist(){
+  try{ await kvSet('h:'+S.id, JSON.parse(JSON.stringify(S))); await kvSet('draft', S); return true; }
+  catch(_){ toast('Erro ao salvar no histórico: memória do aparelho cheia?'); return false; }
+}
 $('#bNovo').onclick = async () => {
   if(!confirm('Começar um novo check list? Salve antes se ainda não salvou.')) return;
   S = novo(); await kvSet('draft', S); carregarCabecalho(); window.scrollTo(0,0);
@@ -621,11 +628,13 @@ function nomeArq(prefixo){ return `${prefixo}_${S.data||hoje()}_${(S.hora||'').r
 async function baixar(doc, nome){
   const bytes = await doc.save();
   const blob = new Blob([bytes], {type:'application/pdf'});
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a'); a.href = url; a.download = nome;
+  if(pdfUrl) URL.revokeObjectURL(pdfUrl);
+  pdfUrl = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = pdfUrl; a.download = nome;
   document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 60000);
-  toast('PDF baixado: ' + nome);
+  $('#pdfNome').textContent = nome;
+  $('#pdfLink').href = pdfUrl; $('#pdfLink').setAttribute('download', nome);
+  $('#pdfBox').classList.add('on');
 }
 async function gerar(btn, fn){
   if(btn.disabled) return;
@@ -633,8 +642,8 @@ async function gerar(btn, fn){
   try{ await fn(); }catch(err){ console.error(err); toast('Erro ao gerar o PDF'); }
   btn.disabled = false; btn.textContent = txt;
 }
-async function pdfChecklist(){
-  const C = await novoPDF(), M = 18, PW = 842, PH = 595, W = PW-2*M;
+function pdfChecklist(C){
+  const M = 18, PW = 842, PH = 595, W = PW-2*M;
   let P = pagina(C, PW, PH);
   let y = cabPDF(C, P, M, M, W, 'CHECK LIST DE INSPEÇÃO DIÁRIA COMBUSTÃO - GCM Utilidades') + 4;
   SECOES.filter(s => !s.low).forEach(s => {
@@ -659,10 +668,9 @@ async function pdfChecklist(){
   }
   P.text(`Gerado pelo app Check List Combustão em ${new Date().toLocaleString('pt-BR')}${S.fotos.length ? ' - '+S.fotos.length+' foto(s) no relatório fotográfico' : ''}`,
     M, PH-M+4, {size:6, color:C.rgb(0.35,0.35,0.35), align:'right', w:W});
-  await baixar(C.doc, nomeArq('CheckList_Combustao'));
 }
-async function pdfFotos(){
-  const C = await novoPDF(), M = 24, PW = 595, PH = 842, W = PW-2*M, gap = 10, cw = (W-gap)/2, ih = 220;
+async function pdfFotos(C){
+  const M = 24, PW = 595, PH = 842, W = PW-2*M, gap = 10, cw = (W-gap)/2, ih = 220;
   let P = pagina(C, PW, PH);
   let y = cabPDF(C, P, M, M, W, 'RELATÓRIO FOTOGRÁFICO - CHECK LIST COMBUSTÃO') + 10;
   const caps = S.fotos.map((f,i) => ({t:`Foto ${i+1} - ${f.eq}`, d:wrap(f.desc||'-', C.F, 8, cw-12)}));
@@ -684,13 +692,16 @@ async function pdfFotos(){
     }
     y += rh + gap;
   }
-  await baixar(C.doc, nomeArq('Fotos_CheckList_Combustao'));
 }
-$('#bRel').onclick = e => gerar(e.currentTarget, pdfChecklist);
-$('#bRelF').onclick = e => {
-  if(!S.fotos.length){ toast('Nenhuma foto registrada'); return; }
-  gerar(e.currentTarget, pdfFotos);
-};
+let pdfUrl = null;
+$('#bPDF').onclick = e => gerar(e.currentTarget, async () => {
+  await salvarHist();
+  const C = await novoPDF();
+  pdfChecklist(C);
+  if(S.fotos.length) await pdfFotos(C);
+  await baixar(C.doc, nomeArq('CheckList_Combustao'));
+});
+$('#pdfFechar').onclick = () => $('#pdfBox').classList.remove('on');
 
 /* ---------- toast e início ---------- */
 let tT;
