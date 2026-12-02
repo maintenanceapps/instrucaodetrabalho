@@ -269,6 +269,9 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const isNA = (s,e,f) => (NA[s]?.[e] || []).includes(f);
 const spZona = (e,i) => SETPOINT.ps?.[e]?.[i] ?? null;
+/* set point: usa o valor digitado; se ainda não mexeu, usa o padrão da folha */
+const spFix = (s,e,k) => { const v = S.v[s][e][k]; return v !== undefined ? v : String(SETPOINT[s]?.[e] ?? ''); };
+const spZ = (e,f) => { const v = S.v.ps[e][f.k+'sp']; const p = spZona(e,f.i); return v !== undefined ? v : (p===null ? '' : String(p)); };
 
 /* ---------- armazenamento (IndexedDB) ---------- */
 let _db;
@@ -317,13 +320,11 @@ function campoHTML(s, e, f){
       `</div></div>`;
   }
   if(f.t==='fix'){
-    return `<div class="fd"><span>${f.l}</span><div class="fixv">${esc(SETPOINT[s.k]?.[e] ?? '')}</div></div>`;
+    return `<label class="fd"><span>${f.l}</span><input inputmode="decimal" value="${esc(spFix(s.k,e,f.k))}" ${a}></label>`;
   }
   if(f.t==='z'){
-    const sp = spZona(e, f.i);
-    const nome = f.l.replace('Temperatura ','');
-    if(sp!==null) return `<label class="fd"><span>${nome} · SP ${sp}</span><input inputmode="decimal" placeholder="Real" value="${esc(val)}" ${a}></label>`;
-    const vsp = S.v[s.k][e][f.k+'sp'];
+    const nome = f.l.replace('Temperatura ','') + ' (SP / Real)';
+    const vsp = spZ(e, f);
     return `<div class="fd"><span>${nome}</span><div class="two">
       <input inputmode="decimal" placeholder="SP" value="${esc(vsp)}" data-s="${s.k}" data-e="${esc(e)}" data-f="${f.k}sp">
       <input inputmode="decimal" placeholder="Real" value="${esc(val)}" ${a}></div></div>`;
@@ -638,8 +639,8 @@ function tabPDF(C, P, s, L, x, y){
       P.rect(cx,yy,c.w,L.hr);
       let t = '', o = {size:7};
       if(f.t==='sn'){ const v = f.o[c.o]; if(d[f.k]===v){ t='X'; o.bold=true; if(f.good && v!==f.good) o.color = vermelho; } }
-      else if(f.t==='z'){ if(c.o==='sp'){ const sp = spZona(e,f.i); t = sp!==null ? String(sp) : (d[f.k+'sp']||''); o.color = C.rgb(0.25,0.25,0.25); } else t = d[f.k]||''; }
-      else if(f.t==='fix') t = SETPOINT[s.k]?.[e] ?? '';
+      else if(f.t==='z'){ if(c.o==='sp'){ t = spZ(e,f); o.color = C.rgb(0.25,0.25,0.25); } else t = d[f.k]||''; }
+      else if(f.t==='fix') t = spFix(s.k,e,f.k);
       else t = d[f.k]||'';
       if(t) P.cell(t, cx, yy, c.w, L.hr, o);
     });
