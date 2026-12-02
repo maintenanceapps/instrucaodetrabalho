@@ -8,7 +8,7 @@
 :root{--brand:#153645;--brand2:#2f7d86;--accent:#c8a23c;--bg:#eef2f3;--line:#d6dde4;--muted:#5a6876;--ink:#18232e;--bad:#b3261e;--badbg:#fbe9e7;--ok:#2f7d86;--okbg:#e3f1f2}
 *{box-sizing:border-box}
 html,body{margin:0}
-body{font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:14px;padding-bottom:70px}
+body{font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:14px;padding-bottom:170px}
 /* cabeçalho */
 .top{position:sticky;top:0;z-index:20;background:var(--brand);color:#fff;border-bottom:3px solid var(--accent)}
 .top .bar{display:flex;align-items:center;gap:10px;padding:7px 12px}
@@ -91,7 +91,11 @@ summary .cnt.done{background:var(--okbg);color:var(--ok)}
 .pdfbox.on{display:flex;gap:10px;align-items:center}
 .pdfbox .tx{flex:1;min-width:0;font-size:12.5px;color:var(--muted)}
 .pdfbox .tx b{display:block;font-size:14px;color:var(--ink);word-break:break-all}
-.pdfbox a{text-decoration:none}
+.modal{display:none;position:fixed;inset:0;z-index:40;background:rgba(21,54,69,.45);align-items:center;justify-content:center;padding:16px}
+.modal.on{display:flex}
+.mbox{background:#fff;border-radius:8px;border-top:3px solid var(--accent);padding:14px;width:100%;max-width:420px}
+.mbox .mt{font-size:14px;font-weight:600;margin-bottom:8px}
+.mbox textarea{display:none}.mbox.inp textarea{display:block}
 </style>
 </head>
 <body>
@@ -118,7 +122,8 @@ summary .cnt.done{background:var(--okbg);color:var(--ok)}
       <div class="ds" id="pgTxt">0 de 0 campos preenchidos</div>
     </div>
 
-    <div class="grp">Identificação</div>
+    <div class="tools" style="justify-content:flex-end;margin:-4px 0 0"><button class="btn dng sm" id="bNovo">＋ Novo check list</button></div>
+    <div class="grp" style="margin-top:6px">Identificação</div>
     <div class="box hdr">
       <label class="fd full">Responsável pelo preenchimento<input id="h_resp" autocomplete="name"></label>
       <label class="fd">Data<input id="h_data" type="date"></label>
@@ -132,9 +137,6 @@ summary .cnt.done{background:var(--okbg);color:var(--ok)}
     <div class="grp">Observações e pendências</div>
     <div class="box"><textarea id="h_obs" rows="4" placeholder="Descreva observações e pendências"></textarea></div>
 
-    <div class="tools" style="margin-top:10px">
-      <button class="btn dng" id="bNovo">Novo check list</button>
-    </div>
   </section>
 
   <!-- FOTOS -->
@@ -176,9 +178,14 @@ summary .cnt.done{background:var(--okbg);color:var(--ok)}
   <button class="btn pri" id="bPDF">Salvar e gerar PDF</button>
 </div>
 <div class="pdfbox" id="pdfBox"><span class="ic" style="flex:0 0 20px;height:20px;border-radius:50%;background:var(--okbg);color:var(--ok);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700">✓</span>
-  <div class="tx"><b id="pdfNome"></b>Check list salvo no histórico e PDF baixado. Se não baixou, toque em Abrir PDF.</div>
-  <a class="btn acc sm" id="pdfLink" target="_blank" rel="noopener">Abrir PDF</a>
+  <div class="tx"><b id="pdfNome"></b><span id="pdfInfo">Check list salvo no histórico.</span></div>
+  <button class="btn acc sm" id="pdfComp">Salvar / enviar PDF</button>
   <button class="btn sm" id="pdfFechar">✕</button></div>
+<div class="modal" id="modal"><div class="mbox">
+  <div class="mt" id="mTxt"></div>
+  <textarea id="mInput" rows="3"></textarea>
+  <div class="tools" style="justify-content:flex-end;margin:8px 0 0"><button class="btn" id="mNao">Cancelar</button><button class="btn pri" id="mSim">OK</button></div>
+</div></div>
 <div class="toast" id="toast"></div>
 
 <script src="pdf-lib.min.js"></script>
@@ -455,15 +462,28 @@ function renderFotos(){
       <div class="ac"><button class="btn sm" data-ed="${f.id}">Editar</button><button class="btn sm dng" data-del="${f.id}">Excluir</button></div>
     </div>`).join('') : '<div class="empty">Nenhuma foto registrada.</div>';
 }
-$('#fotoList').onclick = e => {
+$('#fotoList').onclick = async e => {
   const d = e.target.dataset;
-  if(d.del && confirm('Excluir esta foto?')){ S.fotos = S.fotos.filter(f => f.id!==d.del); renderFotos(); salvarRascunho(); }
+  if(d.del && await perguntar('Excluir esta foto?', {ok:'Excluir'})){ S.fotos = S.fotos.filter(f => f.id!==d.del); renderFotos(); salvarRascunho(); }
   if(d.ed){
     const f = S.fotos.find(x => x.id===d.ed);
-    const n = prompt('Descrição da foto:', f.desc);
+    const n = await perguntar('Descrição da foto:', {input:true, valor:f.desc, ok:'Salvar'});
     if(n!==null){ f.desc = n.trim(); renderFotos(); salvarRascunho(); }
   }
 };
+
+/* ---------- janela de confirmação (dentro do app) ---------- */
+function perguntar(texto, o={}){
+  return new Promise(res => {
+    const m = $('#modal'), bx = m.querySelector('.mbox'), inp = $('#mInput');
+    $('#mTxt').textContent = texto; $('#mSim').textContent = o.ok || 'OK';
+    bx.classList.toggle('inp', !!o.input); inp.value = o.valor || '';
+    m.classList.add('on'); if(o.input) setTimeout(() => inp.focus(), 50);
+    const fim = v => { m.classList.remove('on'); $('#mSim').onclick = $('#mNao').onclick = null; res(v); };
+    $('#mSim').onclick = () => fim(o.input ? inp.value : true);
+    $('#mNao').onclick = () => fim(o.input ? null : false);
+  });
+}
 
 /* ---------- salvar / histórico ---------- */
 async function salvarHist(){
@@ -471,8 +491,11 @@ async function salvarHist(){
   catch(_){ toast('Erro ao salvar no histórico: memória do aparelho cheia?'); return false; }
 }
 $('#bNovo').onclick = async () => {
-  if(!confirm('Começar um novo check list? Salve antes se ainda não salvou.')) return;
-  S = novo(); await kvSet('draft', S); carregarCabecalho(); window.scrollTo(0,0);
+  if(!await perguntar('Começar um novo check list? Os campos serão apagados. O que já foi salvo continua no Histórico.', {ok:'Novo check list'})) return;
+  S = novo(); fotoTmp = null; $('#f_prev').style.display = 'none'; $('#f_desc').value = '';
+  $('#pdfBox').classList.remove('on'); ultimoPDF = null;
+  try{ await kvSet('draft', S); }catch(_){}
+  carregarCabecalho(); document.querySelector('.menu button[data-v="fill"]').click(); toast('Novo check list iniciado');
 };
 const fmtData = d => d ? d.split('-').reverse().join('/') : '';
 async function renderHist(){
@@ -493,7 +516,7 @@ $('#histList').onclick = async e => {
     S = await kvGet('h:'+d.op); await kvSet('draft', S); carregarCabecalho();
     document.querySelector('.menu button[data-v="fill"]').click(); toast('Check list aberto');
   }
-  if(d.hd && confirm('Excluir este check list do histórico?')){ await kvDel('h:'+d.hd); renderHist(); }
+  if(d.hd && await perguntar('Excluir este check list do histórico?', {ok:'Excluir'})){ await kvDel('h:'+d.hd); renderHist(); }
 };
 
 /* ---------- relatórios em PDF (baixa o arquivo direto) ---------- */
@@ -625,16 +648,30 @@ function tabPDF(C, P, s, L, x, y){
   return yy;
 }
 function nomeArq(prefixo){ return `${prefixo}_${S.data||hoje()}_${(S.hora||'').replace(':','h')}.pdf`; }
-async function baixar(doc, nome){
-  const bytes = await doc.save();
-  const blob = new Blob([bytes], {type:'application/pdf'});
-  if(pdfUrl) URL.revokeObjectURL(pdfUrl);
-  pdfUrl = URL.createObjectURL(blob);
-  const a = document.createElement('a'); a.href = pdfUrl; a.download = nome;
+let ultimoPDF = null;
+function baixarArquivo(arq){
+  const url = URL.createObjectURL(arq);
+  const a = document.createElement('a'); a.href = url; a.download = arq.name;
   document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+async function compartilharPDF(){
+  if(!ultimoPDF) return;
+  const pode = navigator.canShare && navigator.canShare({files:[ultimoPDF]});
+  if(pode){
+    try{ await navigator.share({files:[ultimoPDF], title:ultimoPDF.name}); return 'ok'; }
+    catch(e){ return e && e.name === 'AbortError' ? 'cancelou' : 'bloqueado'; }
+  }
+  baixarArquivo(ultimoPDF); return 'baixou';
+}
+async function entregarPDF(doc, nome){
+  const bytes = await doc.save();
+  ultimoPDF = new File([bytes], nome, {type:'application/pdf'});
   $('#pdfNome').textContent = nome;
-  $('#pdfLink').href = pdfUrl; $('#pdfLink').setAttribute('download', nome);
+  $('#pdfInfo').textContent = 'Check list salvo no histórico. Toque em Salvar / enviar PDF para guardar em Arquivos ou mandar no WhatsApp.';
   $('#pdfBox').classList.add('on');
+  const r = await compartilharPDF();
+  if(r === 'baixou') $('#pdfInfo').textContent = 'Check list salvo no histórico e PDF baixado na pasta Downloads.';
 }
 async function gerar(btn, fn){
   if(btn.disabled) return;
@@ -693,14 +730,14 @@ async function pdfFotos(C){
     y += rh + gap;
   }
 }
-let pdfUrl = null;
 $('#bPDF').onclick = e => gerar(e.currentTarget, async () => {
   await salvarHist();
   const C = await novoPDF();
   pdfChecklist(C);
   if(S.fotos.length) await pdfFotos(C);
-  await baixar(C.doc, nomeArq('CheckList_Combustao'));
+  await entregarPDF(C.doc, nomeArq('CheckList_Combustao'));
 });
+$('#pdfComp').onclick = () => compartilharPDF();
 $('#pdfFechar').onclick = () => $('#pdfBox').classList.remove('on');
 
 /* ---------- toast e início ---------- */
