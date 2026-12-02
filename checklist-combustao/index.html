@@ -87,42 +87,6 @@ summary .cnt.done{background:var(--okbg);color:var(--ok)}
 .act .btn{flex:1;max-width:220px;padding:8px 6px}
 .toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);background:var(--ink);color:#fff;font-size:13px;padding:7px 14px;border-radius:6px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30}
 .toast.on{opacity:1}
-#print{display:none}
-
-/* ====== RELATÓRIO (impressão) ====== */
-@media print{
-  body{background:#fff;padding:0;font-size:8pt}
-  .top,main,.act,.toast{display:none!important}
-  #print{display:block}
-}
-.rp{font-family:Arial,Helvetica,sans-serif;color:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.rp .rh{display:flex;align-items:center;justify-content:space-between;border:1px solid #000;padding:4px 8px}
-.rp .rh .rt{flex:1;text-align:center;font-weight:700;font-size:12pt}
-.rp .rh img{height:32px}
-.rp .rh .ltx{font-weight:700;font-size:14pt;color:#153645}
-.rp .ri{display:flex;gap:14px;border:1px solid #000;border-top:0;padding:4px 8px;font-size:8.5pt;font-weight:700}
-.rp .ri span{font-weight:400;border-bottom:1px solid #000;padding:0 6px;min-width:40px;display:inline-block}
-.rp .ri .r1{flex:1}
-.rp table{border-collapse:collapse;width:100%;margin-top:4px;table-layout:auto}
-.rp th,.rp td{border:1px solid #000;padding:1px 3px;font-size:7.3pt;text-align:center;vertical-align:middle}
-.rp th{font-weight:700;background:#fff}
-.rp th.bar{background:#9a9a9a;color:#000;font-size:8pt;padding:2px}
-.rp td.eqn{font-weight:700;text-align:left;white-space:nowrap}
-.rp td.fx{color:#333}
-.rp td.na{background:#555}
-.rp td.x{font-weight:700}
-.rp td.x.bad{color:#c00}
-.rp .sub th{font-size:6.5pt;font-weight:400}
-.rp .low{display:grid;grid-template-columns:1.25fr 1fr;gap:8px;margin-top:4px}
-.rp .obs{border:1px solid #000;margin-top:4px;padding:3px 6px;font-size:8pt}
-.rp .obs .ot{font-weight:700;text-align:center;margin-bottom:3px}
-.rp .obs .ol{border-bottom:1px solid #000;min-height:14px;padding:1px 2px;white-space:pre-wrap}
-.rp .ft{font-size:6.5pt;color:#555;margin-top:3px;text-align:right}
-.rp .fgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
-.rp .fcell{border:1px solid #000;padding:5px;page-break-inside:avoid;break-inside:avoid}
-.rp .fcell img{width:100%;height:85mm;object-fit:contain;background:#f3f3f3;display:block}
-.rp .fcell .fc1{font-weight:700;font-size:9pt;margin-top:4px}
-.rp .fcell .fc2{font-size:8.5pt;margin-top:2px;white-space:pre-wrap}
 </style>
 </head>
 <body>
@@ -209,9 +173,8 @@ summary .cnt.done{background:var(--okbg);color:var(--ok)}
   <button class="btn acc" id="bRelF">Relatório fotos</button>
 </div>
 <div class="toast" id="toast"></div>
-<div id="print"></div>
-<style id="pageStyle"></style>
 
+<script src="pdf-lib.min.js"></script>
 <script>
 /* ================= CONFIGURAÇÃO (edite aqui se mudar a folha) ================= */
 const SN = {t:'sn', o:['S','N'], ol:['Sim','Não']};
@@ -526,72 +489,207 @@ $('#histList').onclick = async e => {
   if(d.hd && confirm('Excluir este check list do histórico?')){ await kvDel('h:'+d.hd); renderHist(); }
 };
 
-/* ---------- relatórios ---------- */
-function logoHTML(){ return `<img src="logo.png" alt="" onerror="this.outerHTML='<span class=ltx>belgo</span>'">`; }
-function cabRel(titulo){
-  return `<div class="rh"><div style="width:60px"></div><div class="rt">${titulo}</div>${logoHTML()}</div>
-  <div class="ri"><div class="r1">Responsável pelo preenchimento do check list: <span>${esc(S.resp)}</span></div>
-  <div>Hora: <span>${esc(S.hora)}</span></div><div>Data: <span>${fmtData(S.data)}</span></div><div>Ordem: <span>${esc(S.ordem)}</span></div></div>`;
+/* ---------- relatórios em PDF (baixa o arquivo direto) ---------- */
+const PT = s => String(s ?? '').replace(/[–—]/g,'-').replace(/[^\x20-\x7E\xA0-\xFF\n]/g,'');
+let logoBytes;
+async function getLogo(){
+  if(logoBytes !== undefined) return logoBytes;
+  try{ const r = await fetch('logo.png', {cache:'no-cache'}); logoBytes = r.ok ? await r.arrayBuffer() : null; }
+  catch(_){ logoBytes = null; }
+  return logoBytes;
 }
-function tabela(s){
-  let cols = 1; s.f.forEach(f => cols += (f.t==='sn' || f.t==='z') ? 2 : 1);
-  let h1 = `<th rowspan="2">Equipamento</th>`, h2 = '';
-  s.f.forEach(f => {
-    if(f.t==='sn'){ h1 += `<th colspan="2">${f.l}</th>`; h2 += `<th>${f.ol[0]}</th><th>${f.ol[1]}</th>`; }
-    else if(f.t==='z'){ h1 += `<th colspan="2">${f.l}</th>`; h2 += `<th>Set Point</th><th>Real</th>`; }
-    else h1 += `<th rowspan="2">${f.l}</th>`;
-  });
-  const linhas = s.eqs.map(e => {
-    const d = S.v[s.k][e];
-    let r = `<td class="eqn">${esc(e)}</td>`;
-    s.f.forEach(f => {
-      const na = isNA(s.k,e,f.k);
-      if(f.t==='sn'){
-        if(na){ r += '<td class="na"></td><td class="na"></td>'; return; }
-        f.o.forEach(o => { const m = d[f.k]===o; r += `<td class="${m?'x':''} ${m && f.good && o!==f.good ? 'bad':''}">${m?'X':''}</td>`; });
-      } else if(f.t==='z'){
-        if(na){ r += '<td class="na"></td><td class="na"></td>'; return; }
-        const sp = spZona(e,f.i);
-        r += `<td class="fx">${sp!==null ? sp : esc(d[f.k+'sp'])}</td><td>${esc(d[f.k])}</td>`;
-      } else if(f.t==='fix'){
-        r += `<td class="fx">${esc(SETPOINT[s.k]?.[e] ?? '')}</td>`;
-      } else {
-        r += na ? '<td class="na"></td>' : `<td>${esc(d[f.k])}</td>`;
-      }
+async function novoPDF(){
+  const {PDFDocument, StandardFonts, rgb} = PDFLib;
+  const doc = await PDFDocument.create();
+  const F = await doc.embedFont(StandardFonts.Helvetica), FB = await doc.embedFont(StandardFonts.HelveticaBold);
+  let logo = null; const lb = await getLogo();
+  if(lb){ try{ logo = await doc.embedPng(lb); }catch(_){ try{ logo = await doc.embedJpg(lb); }catch(__){} } }
+  return {doc, F, FB, logo, rgb};
+}
+function wrap(txt, font, size, w){
+  const out = [];
+  PT(txt).split('\n').forEach(par => {
+    let line = '';
+    par.split(' ').forEach(word => {
+      const t = line ? line+' '+word : word;
+      if(!line || font.widthOfTextAtSize(t,size) <= w) line = t; else { out.push(line); line = word; }
     });
-    return `<tr>${r}</tr>`;
-  }).join('');
-  return `<table><tr><th class="bar" colspan="${cols}">${s.bar}</th></tr><tr>${h1}</tr><tr class="sub">${h2}</tr>${linhas}</table>`;
+    out.push(line);
+  });
+  return out;
 }
-function imprimir(html, pagina){
-  $('#pageStyle').textContent = `@page{size:A4 ${pagina};margin:8mm}`;
-  $('#print').innerHTML = html;
-  const imgs = [...$('#print').querySelectorAll('img')];
-  Promise.all(imgs.map(i => i.complete ? 1 : new Promise(r => { i.onload = i.onerror = r; }))).then(() => setTimeout(() => window.print(), 150));
+/* página com coordenadas a partir do topo */
+function pagina(C, w, h){
+  const page = C.doc.addPage([w,h]), H = h, preto = C.rgb(0,0,0);
+  const P = {page, H, W:w,
+    rect(x,y,rw,rh,o={}){
+      page.drawRectangle({x, y:H-y-rh, width:rw, height:rh, color:o.fill, borderColor:o.noStroke?undefined:preto, borderWidth:o.noStroke?0:(o.lw||0.6)});
+    },
+    line(x1,y1,x2,y2,lw=0.6){ page.drawLine({start:{x:x1,y:H-y1}, end:{x:x2,y:H-y2}, thickness:lw, color:preto}); },
+    text(t,x,y,o={}){ /* y = topo da linha */
+      const size=o.size||7, f=o.bold?C.FB:C.F; t=PT(t);
+      const tw=f.widthOfTextAtSize(t,size); let xx=x;
+      if(o.align==='center') xx = x+((o.w||0)-tw)/2; else if(o.align==='right') xx = x+(o.w||0)-tw;
+      page.drawText(t,{x:xx, y:H-y-size*0.9, size, font:f, color:o.color||preto});
+    },
+    cell(t,x,y,cw,ch,o={}){ /* texto centralizado na célula, com quebra de linha */
+      const size=o.size||7, f=o.bold?C.FB:C.F, lh=size*1.15;
+      const ls = wrap(t, f, size, cw-4);
+      let ty = y + (ch - ls.length*lh)/2 + (lh-size)/2;
+      ls.forEach(l => { P.text(l, o.align==='left' ? x+3 : x, ty, {size, bold:o.bold, color:o.color, align:o.align==='left'?'left':'center', w:cw}); ty += lh; });
+    }
+  };
+  return P;
 }
-$('#bRel').onclick = () => {
-  const altas = SECOES.filter(s => !s.low), baixas = SECOES.filter(s => s.low);
-  const obsLinhas = (S.obs || '').split('\n');
-  while(obsLinhas.length < 12) obsLinhas.push('');
-  const html = `<div class="rp">
-    ${cabRel('CHECK LIST DE INSPEÇÃO DIÁRIA COMBUSTÃO - GCM Utilidades')}
-    ${altas.map(tabela).join('')}
-    <div class="low">
-      <div>${baixas.map(tabela).join('')}</div>
-      <div class="obs"><div class="ot">Observações e pendências</div>${obsLinhas.map(l => `<div class="ol">${esc(l)}</div>`).join('')}</div>
-    </div>
-    <div class="ft">Gerado pelo app Check List Combustão em ${new Date().toLocaleString('pt-BR')}${S.fotos.length ? ' · '+S.fotos.length+' foto(s) no relatório fotográfico' : ''}</div>
-  </div>`;
-  imprimir(html, 'landscape');
-};
-$('#bRelF').onclick = () => {
+function cabPDF(C, P, x, y, w, titulo){
+  const h = 30;
+  P.rect(x,y,w,h);
+  P.cell(titulo, x+80, y, w-160, h, {size:11, bold:true});
+  if(C.logo){
+    const s = Math.min(24/C.logo.height, 100/C.logo.width), lw = C.logo.width*s, lh = C.logo.height*s;
+    P.page.drawImage(C.logo, {x:x+w-lw-8, y:P.H-y-(h+lh)/2, width:lw, height:lh});
+  } else P.text('belgo', x+w-80, y+9, {size:14, bold:true, color:C.rgb(0.08,0.21,0.27), align:'right', w:72});
+  y += h; const h2 = 17;
+  P.rect(x,y,w,h2);
+  const campo = (lb, val, cx, cw) => {
+    P.text(lb, cx, y+5, {size:8, bold:true});
+    const lx = cx + C.FB.widthOfTextAtSize(PT(lb),8) + 4;
+    P.text(val, lx+3, y+5, {size:8});
+    P.line(lx, y+13.5, cx+cw-8, y+13.5, 0.5);
+  };
+  const wO = 110, wD = 100, wH = 75, xr = x+w;
+  campo('Ordem:', S.ordem, xr-wO, wO);
+  campo('Data:', fmtData(S.data), xr-wO-wD, wD);
+  campo('Hora:', S.hora, xr-wO-wD-wH, wH);
+  campo('Responsável pelo preenchimento do check list:', S.resp, x+6, w-wO-wD-wH-6);
+  return y + h2;
+}
+function layoutTab(C, s, W){
+  const cols = [{w:62, eq:true}];
+  s.f.forEach(f => {
+    if(f.t==='sn') cols.push({w:22,f,o:0},{w:22,f,o:1});
+    else if(f.t==='z') cols.push({w:40,f,o:'sp'},{w:40,f,o:'r'});
+    else cols.push({w:80,f});
+  });
+  const k = W / cols.reduce((a,c)=>a+c.w,0); let xx = 0;
+  cols.forEach(c => { c.w *= k; c.x = xx; xx += c.w; });
+  const hs = 6.2;
+  let ml = 1;
+  s.f.forEach(f => {
+    const cw = cols.filter(c=>c.f===f).reduce((a,c)=>a+c.w,0);
+    ml = Math.max(ml, wrap(f.l, C.FB, hs, cw-4).length);
+  });
+  const L = {cols, hBar:11, h1:ml*hs*1.15+4, h2:9, hr:11.5};
+  L.total = L.hBar + L.h1 + L.h2 + s.eqs.length*L.hr;
+  return L;
+}
+function tabPDF(C, P, s, L, x, y){
+  const W = L.cols.reduce((a,c)=>a+c.w,0), cinza = C.rgb(0.6,0.6,0.6), escuro = C.rgb(0.33,0.33,0.33), vermelho = C.rgb(0.8,0,0);
+  P.rect(x,y,W,L.hBar,{fill:cinza});
+  P.cell(s.bar, x, y, W, L.hBar, {size:7.5, bold:true});
+  const y1 = y+L.hBar, y2 = y1+L.h1;
+  P.rect(x, y1, L.cols[0].w, L.h1+L.h2); P.cell('Equipamento', x, y1, L.cols[0].w, L.h1+L.h2, {size:6.5, bold:true});
+  s.f.forEach(f => {
+    const cs = L.cols.filter(c=>c.f===f), gx = x+cs[0].x, gw = cs.reduce((a,c)=>a+c.w,0);
+    if(cs.length===2){
+      P.rect(gx,y1,gw,L.h1); P.cell(f.l, gx, y1, gw, L.h1, {size:6.2, bold:true});
+      const subs = f.t==='z' ? ['Set Point','Real'] : f.ol;
+      cs.forEach((c,i) => { P.rect(x+c.x, y2, c.w, L.h2); P.cell(subs[i], x+c.x, y2, c.w, L.h2, {size:subs[i].length>5?5:5.8}); });
+    } else { P.rect(gx,y1,gw,L.h1+L.h2); P.cell(f.l, gx, y1, gw, L.h1+L.h2, {size:6.2, bold:true}); }
+  });
+  let yy = y2 + L.h2;
+  s.eqs.forEach(e => {
+    const d = S.v[s.k][e];
+    L.cols.forEach(c => {
+      const cx = x+c.x;
+      if(c.eq){ P.rect(cx,yy,c.w,L.hr); P.cell(e, cx, yy, c.w, L.hr, {size:7, bold:true, align:'left'}); return; }
+      const f = c.f;
+      if(isNA(s.k,e,f.k)){ P.rect(cx,yy,c.w,L.hr,{fill:escuro}); return; }
+      P.rect(cx,yy,c.w,L.hr);
+      let t = '', o = {size:7};
+      if(f.t==='sn'){ const v = f.o[c.o]; if(d[f.k]===v){ t='X'; o.bold=true; if(f.good && v!==f.good) o.color = vermelho; } }
+      else if(f.t==='z'){ if(c.o==='sp'){ const sp = spZona(e,f.i); t = sp!==null ? String(sp) : (d[f.k+'sp']||''); o.color = C.rgb(0.25,0.25,0.25); } else t = d[f.k]||''; }
+      else if(f.t==='fix') t = SETPOINT[s.k]?.[e] ?? '';
+      else t = d[f.k]||'';
+      if(t) P.cell(t, cx, yy, c.w, L.hr, o);
+    });
+    yy += L.hr;
+  });
+  return yy;
+}
+function nomeArq(prefixo){ return `${prefixo}_${S.data||hoje()}_${(S.hora||'').replace(':','h')}.pdf`; }
+async function baixar(doc, nome){
+  const bytes = await doc.save();
+  const blob = new Blob([bytes], {type:'application/pdf'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = nome;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  toast('PDF baixado: ' + nome);
+}
+async function gerar(btn, fn){
+  if(btn.disabled) return;
+  const txt = btn.textContent; btn.disabled = true; btn.textContent = 'Gerando PDF...';
+  try{ await fn(); }catch(err){ console.error(err); toast('Erro ao gerar o PDF'); }
+  btn.disabled = false; btn.textContent = txt;
+}
+async function pdfChecklist(){
+  const C = await novoPDF(), M = 18, PW = 842, PH = 595, W = PW-2*M;
+  let P = pagina(C, PW, PH);
+  let y = cabPDF(C, P, M, M, W, 'CHECK LIST DE INSPEÇÃO DIÁRIA COMBUSTÃO - GCM Utilidades') + 4;
+  SECOES.filter(s => !s.low).forEach(s => {
+    const L = layoutTab(C, s, W);
+    if(y + L.total > PH-M){ P = pagina(C, PW, PH); y = M; }
+    y = tabPDF(C, P, s, L, M, y) + 4;
+  });
+  const wl = W*0.56, baixas = SECOES.filter(s => s.low), Ls = baixas.map(s => layoutTab(C, s, wl));
+  const hl = Ls.reduce((a,L)=>a+L.total+4,0) - 4;
+  if(y + hl > PH-M-8){ P = pagina(C, PW, PH); y = M; }
+  const yLow = y;
+  baixas.forEach((s,i) => { y = tabPDF(C, P, s, Ls[i], M, y) + 4; });
+  /* observações */
+  const xo = M+wl+8, wo = W-wl-8, ho = hl;
+  P.rect(xo, yLow, wo, ho);
+  P.text('Observações e pendências', xo, yLow+4, {size:8, bold:true, align:'center', w:wo});
+  const lin = 12.5, ls = wrap(S.obs||'', C.F, 8, wo-16), nl = Math.floor((ho-18)/lin);
+  for(let i=0;i<nl;i++){
+    const ly = yLow+16+(i+1)*lin;
+    P.line(xo+6, ly, xo+wo-6, ly, 0.4);
+    if(ls[i]) P.text(i===nl-1 && ls.length>nl ? ls[i]+' (...)' : ls[i], xo+8, ly-10, {size:8});
+  }
+  P.text(`Gerado pelo app Check List Combustão em ${new Date().toLocaleString('pt-BR')}${S.fotos.length ? ' - '+S.fotos.length+' foto(s) no relatório fotográfico' : ''}`,
+    M, PH-M+4, {size:6, color:C.rgb(0.35,0.35,0.35), align:'right', w:W});
+  await baixar(C.doc, nomeArq('CheckList_Combustao'));
+}
+async function pdfFotos(){
+  const C = await novoPDF(), M = 24, PW = 595, PH = 842, W = PW-2*M, gap = 10, cw = (W-gap)/2, ih = 220;
+  let P = pagina(C, PW, PH);
+  let y = cabPDF(C, P, M, M, W, 'RELATÓRIO FOTOGRÁFICO - CHECK LIST COMBUSTÃO') + 10;
+  const caps = S.fotos.map((f,i) => ({t:`Foto ${i+1} - ${f.eq}`, d:wrap(f.desc||'-', C.F, 8, cw-12)}));
+  for(let i=0; i<S.fotos.length; i+=2){
+    const par = [0,1].filter(j => S.fotos[i+j]);
+    const rh = ih + 26 + Math.max(...par.map(j => caps[i+j].d.length))*9.5;
+    if(y + rh > PH-M){ P = pagina(C, PW, PH); y = M; }
+    for(const j of par){
+      const f = S.fotos[i+j], x = M + j*(cw+gap);
+      P.rect(x, y, cw, rh);
+      P.rect(x+5, y+5, cw-10, ih, {fill:C.rgb(0.95,0.95,0.95), noStroke:true});
+      try{
+        const img = f.img.startsWith('data:image/png') ? await C.doc.embedPng(f.img) : await C.doc.embedJpg(f.img);
+        const s = Math.min((cw-10)/img.width, ih/img.height), iw = img.width*s, hh = img.height*s;
+        P.page.drawImage(img, {x:x+5+(cw-10-iw)/2, y:P.H-(y+5+(ih-hh)/2)-hh, width:iw, height:hh});
+      }catch(_){ P.cell('Foto indisponível', x+5, y+5, cw-10, ih, {size:8}); }
+      P.text(caps[i+j].t, x+6, y+ih+10, {size:8.5, bold:true});
+      caps[i+j].d.forEach((l,k) => P.text(l, x+6, y+ih+22+k*9.5, {size:8}));
+    }
+    y += rh + gap;
+  }
+  await baixar(C.doc, nomeArq('Fotos_CheckList_Combustao'));
+}
+$('#bRel').onclick = e => gerar(e.currentTarget, pdfChecklist);
+$('#bRelF').onclick = e => {
   if(!S.fotos.length){ toast('Nenhuma foto registrada'); return; }
-  const html = `<div class="rp">
-    ${cabRel('RELATÓRIO FOTOGRÁFICO - CHECK LIST COMBUSTÃO - GCM Utilidades')}
-    <div class="fgrid">${S.fotos.map((f,i) => `<div class="fcell"><img src="${f.img}" alt="">
-      <div class="fc1">Foto ${i+1} · ${esc(f.eq)}</div><div class="fc2">${esc(f.desc) || '—'}</div></div>`).join('')}</div>
-  </div>`;
-  imprimir(html, 'portrait');
+  gerar(e.currentTarget, pdfFotos);
 };
 
 /* ---------- toast e início ---------- */
