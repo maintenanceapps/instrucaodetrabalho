@@ -751,6 +751,7 @@ function toast(m){ const t = $('#toast'); t.textContent = m; t.classList.add('on
     if(d && d.v){ SECOES.forEach(s => { d.v[s.k] = d.v[s.k] || {}; s.eqs.forEach(e => d.v[s.k][e] = d.v[s.k][e] || {}); }); d.fotos = d.fotos || []; S = d; }
   }catch(_){ toast('Armazenamento indisponível neste navegador'); }
   carregarCabecalho();
+  try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{}); }catch(_){}
   try{ if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{}); }catch(_){}
 })();
 </script>
