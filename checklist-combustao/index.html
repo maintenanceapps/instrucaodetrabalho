@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Check List Combustão · GCM Utilidades</title>
+<style>
+:root{--brand:#153645;--brand2:#2f7d86;--accent:#c8a23c;--bg:#eef2f3;--line:#d6dde4;--muted:#5a6876;--ink:#18232e;--bad:#b3261e;--badbg:#fbe9e7;--ok:#2f7d86;--okbg:#e3f1f2}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:14px;padding-bottom:70px}
+/* cabeçalho */
+.top{position:sticky;top:0;z-index:20;background:var(--brand);color:#fff;border-bottom:3px solid var(--accent)}
+.top .bar{display:flex;align-items:center;gap:10px;padding:7px 12px}
+.top .lg{height:38px;min-width:38px;background:#fff;border-radius:6px;display:flex;align-items:center;justify-content:center;padding:3px 6px}
+.top .lg img{height:32px;display:block}
+.top .lg .txt{color:var(--brand);font-weight:700;font-size:15px}
+.top h1{font-size:15px;margin:0;font-weight:600;line-height:1.2}
+.top h1 small{display:block;font-size:11px;font-weight:400;opacity:.8}
+.menu{display:flex;gap:4px;padding:0 12px 7px}
+.menu button{font:inherit;font-size:13px;background:transparent;color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:6px;padding:5px 11px;cursor:pointer}
+.menu button.on{background:#fff;color:var(--brand);border-color:#fff;font-weight:600}
+main{max-width:980px;margin:0 auto;padding:12px}
+.view{display:none}.view.on{display:block}
+/* faixa destaque */
+.tcard{position:relative;overflow:hidden;border-radius:8px;color:#fff;padding:12px 14px;margin-bottom:12px;background:linear-gradient(120deg,var(--brand) 0%,var(--brand2) 100%)}
+.tcard:before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(135deg,rgba(255,255,255,.05) 0 2px,transparent 2px 10px);pointer-events:none}
+.tcard .lb{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-weight:700}
+.tcard .tt{font-size:15px;font-weight:600;margin-top:2px}
+.tcard .pg{height:5px;background:rgba(255,255,255,.2);border-radius:3px;margin-top:8px;overflow:hidden}
+.tcard .pg i{display:block;height:100%;background:var(--accent);width:0}
+.tcard .ds{font-size:12.5px;opacity:.9;margin-top:5px}
+.grp{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-weight:700;margin:14px 0 6px}
+.box{background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.hdr{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.hdr .full{grid-column:1/-1}
+label.fd,.fd{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted);min-width:0}
+input,textarea,select{font:inherit;font-size:14px;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:6px 8px;background:#fff;width:100%}
+input:focus,textarea:focus,select:focus{outline:2px solid var(--brand2);outline-offset:-1px}
+textarea{resize:vertical;min-height:70px}
+/* seções */
+details.sec{background:#fff;border:1px solid var(--line);border-radius:8px;margin-bottom:8px}
+details.sec>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;padding:9px 12px;font-weight:600;font-size:14px}
+details.sec>summary::-webkit-details-marker{display:none}
+details.sec>summary:before{content:"▸";color:var(--brand2);transition:transform .15s}
+details.sec[open]>summary:before{transform:rotate(90deg)}
+summary .cnt{margin-left:auto;font-size:12px;font-weight:600;color:var(--muted);background:var(--bg);border-radius:6px;padding:2px 7px}
+summary .cnt.done{background:var(--okbg);color:var(--ok)}
+.sbody{border-top:1px solid var(--line);padding:6px 12px 10px}
+.tools{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 6px}
+.btn{font:inherit;font-size:13px;border:1px solid var(--line);background:#fff;color:var(--brand);border-radius:6px;padding:6px 11px;cursor:pointer;font-weight:600}
+.btn.pri{background:var(--brand);color:#fff;border-color:var(--brand)}
+.btn.acc{background:var(--accent);color:#fff;border-color:var(--accent)}
+.btn.dng{color:var(--bad)}
+.btn.sm{font-size:12px;padding:4px 9px}
+.eq{border-top:1px solid var(--line);padding:8px 0}
+.eq:first-of-type{border-top:none}
+.eqh{display:flex;align-items:center;gap:7px;margin-bottom:6px}
+.eqh .ic{width:18px;height:18px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;background:var(--bg);color:var(--muted)}
+.eqh .ic.ok{background:var(--okbg);color:var(--ok)}
+.eqh .ic.bad{background:var(--badbg);color:var(--bad)}
+.eqh b{font-size:14px}
+.eqh .dt{font-size:12.5px;color:var(--muted);margin-left:auto}
+.fg{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:7px 8px}
+.seg{display:flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{flex:1;font:inherit;font-size:13px;border:0;background:#fff;color:var(--muted);padding:6px 0;cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button.sel{background:var(--ok);color:#fff;font-weight:600}
+.seg button.sel.bad{background:var(--bad)}
+.fixv{border:1px dashed var(--line);border-radius:6px;padding:6px 8px;background:var(--bg);color:var(--ink);font-size:14px}
+.na .fixv{background:repeating-linear-gradient(135deg,#e2e6e9 0 4px,#eef1f3 4px 8px);color:var(--muted)}
+.two{display:flex;gap:4px}
+/* fotos e histórico (listas compactas) */
+.tpi{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--line)}
+.tpi:first-child{border-top:none}
+.tpi .ic{flex:0 0 20px;height:20px;border-radius:50%;background:var(--okbg);color:var(--ok);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700}
+.tpi .ic.w{background:#fbf3de;color:#9a7a1c}
+.tpi .tx{flex:1;min-width:0}
+.tpi .t{font-size:14px;font-weight:600}
+.tpi .d{font-size:12.5px;color:var(--muted);margin-top:2px;word-wrap:break-word}
+.tpi img{width:72px;height:72px;object-fit:cover;border-radius:6px;border:1px solid var(--line)}
+.tpi .ac{display:flex;flex-direction:column;gap:4px}
+.prev{max-width:100%;max-height:220px;border-radius:6px;border:1px solid var(--line);display:none;margin-top:6px}
+.empty{font-size:12.5px;color:var(--muted);padding:8px 0}
+/* barra inferior */
+.act{position:fixed;left:0;right:0;bottom:0;z-index:20;background:#fff;border-top:1px solid var(--line);padding:8px 10px calc(8px + env(safe-area-inset-bottom));display:flex;gap:6px;justify-content:center}
+.act .btn{flex:1;max-width:220px;padding:8px 6px}
+.toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);background:var(--ink);color:#fff;font-size:13px;padding:7px 14px;border-radius:6px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30}
+.toast.on{opacity:1}
+#print{display:none}
+
+/* ====== RELATÓRIO (impressão) ====== */
+@media print{
+  body{background:#fff;padding:0;font-size:8pt}
+  .top,main,.act,.toast{display:none!important}
+  #print{display:block}
+}
+.rp{font-family:Arial,Helvetica,sans-serif;color:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.rp .rh{display:flex;align-items:center;justify-content:space-between;border:1px solid #000;padding:4px 8px}
+.rp .rh .rt{flex:1;text-align:center;font-weight:700;font-size:12pt}
+.rp .rh img{height:32px}
+.rp .rh .ltx{font-weight:700;font-size:14pt;color:#153645}
+.rp .ri{display:flex;gap:14px;border:1px solid #000;border-top:0;padding:4px 8px;font-size:8.5pt;font-weight:700}
+.rp .ri span{font-weight:400;border-bottom:1px solid #000;padding:0 6px;min-width:40px;display:inline-block}
+.rp .ri .r1{flex:1}
+.rp table{border-collapse:collapse;width:100%;margin-top:4px;table-layout:auto}
+.rp th,.rp td{border:1px solid #000;padding:1px 3px;font-size:7.3pt;text-align:center;vertical-align:middle}
+.rp th{font-weight:700;background:#fff}
+.rp th.bar{background:#9a9a9a;color:#000;font-size:8pt;padding:2px}
+.rp td.eqn{font-weight:700;text-align:left;white-space:nowrap}
+.rp td.fx{color:#333}
+.rp td.na{background:#555}
+.rp td.x{font-weight:700}
+.rp td.x.bad{color:#c00}
+.rp .sub th{font-size:6.5pt;font-weight:400}
+.rp .low{display:grid;grid-template-columns:1.25fr 1fr;gap:8px;margin-top:4px}
+.rp .obs{border:1px solid #000;margin-top:4px;padding:3px 6px;font-size:8pt}
+.rp .obs .ot{font-weight:700;text-align:center;margin-bottom:3px}
+.rp .obs .ol{border-bottom:1px solid #000;min-height:14px;padding:1px 2px;white-space:pre-wrap}
+.rp .ft{font-size:6.5pt;color:#555;margin-top:3px;text-align:right}
+.rp .fgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.rp .fcell{border:1px solid #000;padding:5px;page-break-inside:avoid;break-inside:avoid}
+.rp .fcell img{width:100%;height:85mm;object-fit:contain;background:#f3f3f3;display:block}
+.rp .fcell .fc1{font-weight:700;font-size:9pt;margin-top:4px}
+.rp .fcell .fc2{font-size:8.5pt;margin-top:2px;white-space:pre-wrap}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="bar">
+    <div class="lg"><img src="logo.png" alt="" onerror="this.outerHTML='<span class=txt>belgo</span>'"></div>
+    <h1>Check List de Inspeção Diária · Combustão<small>GCM Utilidades</small></h1>
+  </div>
+  <nav class="menu">
+    <button data-v="fill" class="on">Preencher</button>
+    <button data-v="fotos">Fotos <span id="nf"></span></button>
+    <button data-v="hist">Histórico</button>
+  </nav>
+</header>
+
+<main>
+  <!-- PREENCHER -->
+  <section class="view on" id="v-fill">
+    <div class="tcard">
+      <div class="lb">Inspeção diária</div>
+      <div class="tt" id="tcTitle">Combustão · GCM Utilidades</div>
+      <div class="pg"><i id="pgBar"></i></div>
+      <div class="ds" id="pgTxt">0 de 0 campos preenchidos</div>
+    </div>
+
+    <div class="grp">Identificação</div>
+    <div class="box hdr">
+      <label class="fd full">Responsável pelo preenchimento<input id="h_resp" autocomplete="name"></label>
+      <label class="fd">Data<input id="h_data" type="date"></label>
+      <label class="fd">Hora<input id="h_hora" type="time"></label>
+      <label class="fd full">Ordem<input id="h_ordem" inputmode="numeric"></label>
+    </div>
+
+    <div class="grp">Equipamentos</div>
+    <div id="form"></div>
+
+    <div class="grp">Observações e pendências</div>
+    <div class="box"><textarea id="h_obs" rows="4" placeholder="Descreva observações e pendências"></textarea></div>
+
+    <div class="tools" style="margin-top:10px">
+      <button class="btn dng" id="bNovo">Novo check list</button>
+    </div>
+  </section>
+
+  <!-- FOTOS -->
+  <section class="view" id="v-fotos">
+    <div class="tcard">
+      <div class="lb">Registro fotográfico</div>
+      <div class="tt">Fotos do check list</div>
+      <div class="ds">As fotos saem em um relatório separado do check list.</div>
+    </div>
+    <div class="grp">Nova foto</div>
+    <div class="box" style="display:flex;flex-direction:column;gap:8px">
+      <label class="fd">Equipamento<select id="f_eq"></select></label>
+      <label class="fd">Descrição<textarea id="f_desc" rows="3" placeholder="O que foi observado"></textarea></label>
+      <div class="tools">
+        <label class="btn acc" style="display:inline-block">📷 Tirar / escolher foto
+          <input id="f_file" type="file" accept="image/*" capture="environment" style="display:none">
+        </label>
+        <button class="btn pri" id="f_add">Adicionar</button>
+      </div>
+      <img id="f_prev" class="prev" alt="">
+    </div>
+    <div class="grp">Fotos registradas</div>
+    <div class="box" id="fotoList"></div>
+  </section>
+
+  <!-- HISTÓRICO -->
+  <section class="view" id="v-hist">
+    <div class="tcard">
+      <div class="lb">Histórico</div>
+      <div class="tt">Check lists salvos neste aparelho</div>
+      <div class="ds">Abra um check list para revisar ou gerar o relatório de novo.</div>
+    </div>
+    <div class="grp">Salvos</div>
+    <div class="box" id="histList"></div>
+  </section>
+</main>
+
+<div class="act">
+  <button class="btn" id="bSalvar">Salvar</button>
+  <button class="btn pri" id="bRel">Relatório check list</button>
+  <button class="btn acc" id="bRelF">Relatório fotos</button>
+</div>
+<div class="toast" id="toast"></div>
+<div id="print"></div>
+<style id="pageStyle"></style>
+
+<script>
+/* ================= CONFIGURAÇÃO (edite aqui se mudar a folha) ================= */
+const SN = {t:'sn', o:['S','N'], ol:['Sim','Não']};
+const OK = {t:'sn', o:['OK','NOK'], ol:['Ok','Não OK']};
+
+const SECOES = [
+  { k:'zn', t:'Fornos de Zinco e Chumbo', bar:'FORNOS DE ZINCO E CHUMBO',
+    eqs:['1505 Pb','1510 Pb','1704 Pb','1704 Zn','1705 Pb princ.','1705 Pb aux.','1705 Zn','1706 Benzinal','1706 Zn 1','1752 Pb','1752 Zn'],
+    f:[
+      {k:'lin', l:'Linha funcionando?', ...SN, good:'S'},
+      {k:'te',  l:'Temperatura entrada °C', t:'n'},
+      {k:'ts',  l:'Temperatura saída °C', t:'n'},
+      {k:'tc',  l:'Temperatura câmara °C', t:'n'},
+      {k:'sp',  l:'Set point °C', t:'n'},
+      {k:'qq',  l:'Quantidade de queimadores ligados', t:'n'},
+      {k:'al',  l:'Algum alarme?', ...SN, good:'N'},
+      {k:'qf',  l:'Queimador fora?', ...SN, good:'N'},
+      {k:'fc',  l:'Forno ciclando?', ...SN},
+      {k:'qfi', l:'Quantidade de fios?', t:'n'},
+      {k:'ve',  l:'Ventilador normal?', ...SN, good:'S'}
+    ]},
+  { k:'ps', t:'Fornos de Passagem', bar:'Fornos passagem',
+    eqs:['1505','1510','1833','1704'],
+    f:[
+      {k:'lin', l:'Linha funcionando?', ...SN, good:'S'},
+      {k:'z1', l:'Temperatura Zona 1', t:'z', i:0},
+      {k:'z2', l:'Temperatura Zona 2', t:'z', i:1},
+      {k:'z3', l:'Temperatura Zona 3', t:'z', i:2},
+      {k:'z4', l:'Temperatura Zona 4', t:'z', i:3},
+      {k:'z5', l:'Temperatura Zona 5', t:'z', i:4},
+      {k:'z6', l:'Temperatura Zona 6', t:'z', i:5},
+      {k:'al',  l:'Algum alarme?', ...SN, good:'N'},
+      {k:'qf',  l:'Queimador fora?', ...SN, good:'N'},
+      {k:'qfi', l:'Quantidade de fios?', t:'n'},
+      {k:'ac',  l:'Sistema de acendimento', ...OK, good:'OK'}
+    ]},
+  { k:'es', t:'Estufas', bar:'Estufas', low:true,
+    eqs:['20','21','25'],
+    f:[
+      {k:'fun', l:'Estufa funcionando?', ...SN, good:'S'},
+      {k:'tr',  l:'Temperatura real', t:'n'},
+      {k:'sp',  l:'Set point °C', t:'fix'},
+      {k:'al',  l:'Algum alarme?', ...SN, good:'N'},
+      {k:'rf',  l:'Refratário normal?', ...SN, good:'S'}
+    ]},
+  { k:'ca', t:'Caldeiras', bar:'Caldeiras', low:true,
+    eqs:['1854','1855'],
+    f:[
+      {k:'fun', l:'Caldeira funcionando?', ...SN, good:'S'},
+      {k:'pr',  l:'Pressão', t:'n'},
+      {k:'sp',  l:'Set point', t:'fix'},
+      {k:'al',  l:'Algum alarme?', ...SN, good:'N'},
+      {k:'rf',  l:'Refratário normal?', ...SN, good:'S'}
+    ]},
+  { k:'h2', t:'Fornos H2', bar:'Fornos H2', low:true,
+    eqs:['1923','1924','1925','1926','1927'],
+    f:[
+      {k:'fun', l:'Equipamento funcionando?', ...SN, good:'S'},
+      {k:'al',  l:'Algum alarme?', ...SN, good:'N'},
+      {k:'qf',  l:'Queimador fora?', ...SN, good:'N'},
+      {k:'base',l:'Base', t:'txt'}
+    ]}
+];
+
+/* Set points fixos (impressos na folha). Zonas: [Z1..Z6]; null = preencher no app */
+const SETPOINT = {
+  ps: { '1833':[725,725,720,720,null,null], '1704':[980,980,1000,980,950,null] },
+  es: { '20':'160°', '21':'160°', '25':'160°' },
+  ca: { '1854':'6,1', '1855':'6,1' }
+};
+/* Campos hachurados (não se aplicam) */
+const NA = {
+  ps: { '1833':['z5','z6','ac'], '1704':['z6'] }
+};
+/* ============================================================================ */
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const isNA = (s,e,f) => (NA[s]?.[e] || []).includes(f);
+const spZona = (e,i) => SETPOINT.ps?.[e]?.[i] ?? null;
+
+/* ---------- armazenamento (IndexedDB) ---------- */
+let _db;
+function db(){
+  if(_db) return Promise.resolve(_db);
+  return new Promise((res,rej)=>{
+    const r = indexedDB.open('checklistCombustao',1);
+    r.onupgradeneeded = () => r.result.createObjectStore('kv');
+    r.onsuccess = () => { _db = r.result; res(_db); };
+    r.onerror = () => rej(r.error);
+  });
+}
+async function kv(mode, fn){
+  const d = await db();
+  return new Promise((res,rej)=>{
+    const tx = d.transaction('kv', mode), st = tx.objectStore('kv');
+    const q = fn(st);
+    tx.oncomplete = () => res(q && q.result);
+    tx.onerror = () => rej(tx.error);
+  });
+}
+const kvGet = k => kv('readonly', st => st.get(k));
+const kvSet = (k,v) => kv('readwrite', st => st.put(v,k));
+const kvDel = k => kv('readwrite', st => st.delete(k));
+const kvAll = () => kv('readonly', st => st.getAll());
+
+/* ---------- estado ---------- */
+function hoje(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function agora(){ const d=new Date(); return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); }
+function novo(){
+  const v = {}; SECOES.forEach(s => { v[s.k] = {}; s.eqs.forEach(e => v[s.k][e] = {}); });
+  return { id:'cl'+Date.now(), resp: localStorage.getItem('cl_resp') || '', data:hoje(), hora:agora(), ordem:'', obs:'', v, fotos:[] };
+}
+let S = novo();
+let saveT;
+function salvarRascunho(){ clearTimeout(saveT); saveT = setTimeout(()=>kvSet('draft', S).catch(()=>{}), 300); }
+
+/* ---------- formulário ---------- */
+function campoHTML(s, e, f){
+  const val = S.v[s.k][e][f.k];
+  const a = `data-s="${s.k}" data-e="${esc(e)}" data-f="${f.k}"`;
+  if(isNA(s.k,e,f.k)) return `<div class="fd na"><span>${f.l}</span><div class="fixv">Não se aplica</div></div>`;
+  if(f.t==='sn'){
+    return `<div class="fd"><span>${f.l}</span><div class="seg" ${a}>` +
+      f.o.map((o,i)=>`<button type="button" data-v="${o}" class="${val===o?'sel':''} ${val===o && f.good && o!==f.good?'bad':''}">${f.ol[i]}</button>`).join('') +
+      `</div></div>`;
+  }
+  if(f.t==='fix'){
+    return `<div class="fd"><span>${f.l}</span><div class="fixv">${esc(SETPOINT[s.k]?.[e] ?? '')}</div></div>`;
+  }
+  if(f.t==='z'){
+    const sp = spZona(e, f.i);
+    const nome = f.l.replace('Temperatura ','');
+    if(sp!==null) return `<label class="fd"><span>${nome} · SP ${sp}</span><input inputmode="decimal" placeholder="Real" value="${esc(val)}" ${a}></label>`;
+    const vsp = S.v[s.k][e][f.k+'sp'];
+    return `<div class="fd"><span>${nome}</span><div class="two">
+      <input inputmode="decimal" placeholder="SP" value="${esc(vsp)}" data-s="${s.k}" data-e="${esc(e)}" data-f="${f.k}sp">
+      <input inputmode="decimal" placeholder="Real" value="${esc(val)}" ${a}></div></div>`;
+  }
+  const im = f.t==='n' ? 'inputmode="decimal"' : '';
+  return `<label class="fd"><span>${f.l}</span><input ${im} value="${esc(val)}" ${a}></label>`;
+}
+function camposDe(s,e){ return s.f.filter(f => f.t!=='fix' && !isNA(s.k,e,f.k)); }
+function statusEq(s,e){
+  const c = camposDe(s,e), d = S.v[s.k][e];
+  const n = c.filter(f => d[f.k]!==undefined && d[f.k]!=='').length;
+  const bad = s.f.some(f => f.good && d[f.k] && d[f.k]!==f.good && !isNA(s.k,e,f.k));
+  return {n, tot:c.length, bad};
+}
+function renderForm(){
+  const abertos = [...document.querySelectorAll('details.sec')].map(d=>d.open);
+  $('#form').innerHTML = SECOES.map((s,si) => `
+    <details class="sec" data-sec="${s.k}" ${abertos.length ? (abertos[si]?'open':'') : (si===0?'open':'')}>
+      <summary>${s.t}<span class="cnt" id="cnt-${s.k}"></span></summary>
+      <div class="sbody">
+        <div class="tools"><button type="button" class="btn sm" data-normal="${s.k}">✓ Marcar tudo normal</button></div>
+        ${s.eqs.map(e => `<div class="eq" data-eqbox="${s.k}|${esc(e)}">
+            <div class="eqh"><span class="ic"></span><b>${esc(e)}</b><span class="dt"></span></div>
+            <div class="fg">${s.f.map(f => campoHTML(s,e,f)).join('')}</div>
+          </div>`).join('')}
+      </div>
+    </details>`).join('');
+  atualizarStatus();
+}
+function atualizarStatus(){
+  let N=0, T=0;
+  SECOES.forEach(s => {
+    let n=0, t=0;
+    s.eqs.forEach(e => {
+      const st = statusEq(s,e); n+=st.n; t+=st.tot;
+      const box = document.querySelector(`[data-eqbox="${s.k}|${CSS.escape(e)}"]`);
+      if(box){
+        const ic = box.querySelector('.ic'), dt = box.querySelector('.dt');
+        ic.className = 'ic' + (st.bad ? ' bad' : st.n===st.tot ? ' ok' : '');
+        ic.textContent = st.bad ? '!' : st.n===st.tot ? '✓' : '';
+        dt.textContent = st.n + '/' + st.tot;
+      }
+    });
+    const c = $('#cnt-'+s.k); c.textContent = n+'/'+t; c.className = 'cnt' + (n===t ? ' done' : '');
+    N+=n; T+=t;
+  });
+  $('#pgBar').style.width = (T ? N/T*100 : 0) + '%';
+  $('#pgTxt').textContent = `${N} de ${T} campos preenchidos`;
+}
+function carregarCabecalho(){
+  $('#h_resp').value = S.resp; $('#h_data').value = S.data; $('#h_hora').value = S.hora;
+  $('#h_ordem').value = S.ordem; $('#h_obs').value = S.obs;
+  renderForm(); renderFotos();
+}
+
+/* eventos do formulário */
+$('#form').addEventListener('input', ev => {
+  const t = ev.target; if(!t.dataset.f) return;
+  S.v[t.dataset.s][t.dataset.e][t.dataset.f] = t.value;
+  atualizarStatus(); salvarRascunho();
+});
+$('#form').addEventListener('click', ev => {
+  const nb = ev.target.closest('[data-normal]');
+  if(nb){
+    const s = SECOES.find(x => x.k===nb.dataset.normal);
+    s.eqs.forEach(e => s.f.forEach(f => {
+      if(f.good && !isNA(s.k,e,f.k) && !S.v[s.k][e][f.k]) S.v[s.k][e][f.k] = f.good;
+    }));
+    renderForm(); salvarRascunho(); toast('Campos Sim/Não vazios marcados como normal');
+    return;
+  }
+  const b = ev.target.closest('.seg button'); if(!b) return;
+  const g = b.parentElement, d = S.v[g.dataset.s][g.dataset.e];
+  const f = SECOES.find(x=>x.k===g.dataset.s).f.find(x=>x.k===g.dataset.f);
+  d[g.dataset.f] = d[g.dataset.f]===b.dataset.v ? '' : b.dataset.v;
+  g.querySelectorAll('button').forEach(x => {
+    const sel = d[g.dataset.f]===x.dataset.v;
+    x.className = (sel?'sel':'') + (sel && f.good && x.dataset.v!==f.good ? ' bad':'');
+  });
+  atualizarStatus(); salvarRascunho();
+});
+[['h_resp','resp'],['h_data','data'],['h_hora','hora'],['h_ordem','ordem'],['h_obs','obs']].forEach(([id,k]) => {
+  $('#'+id).addEventListener('input', e => {
+    S[k] = e.target.value;
+    if(k==='resp') localStorage.setItem('cl_resp', S.resp);
+    salvarRascunho();
+  });
+});
+
+/* ---------- menu ---------- */
+document.querySelectorAll('.menu button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.menu button').forEach(x => x.classList.toggle('on', x===b));
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id==='v-'+b.dataset.v));
+  if(b.dataset.v==='hist') renderHist();
+  window.scrollTo(0,0);
+});
+
+/* ---------- fotos ---------- */
+$('#f_eq').innerHTML = '<option value="Geral">Geral</option>' +
+  SECOES.map(s => `<optgroup label="${s.t}">${s.eqs.map(e => `<option value="${esc(s.t+' · '+e)}">${esc(e)}</option>`).join('')}</optgroup>`).join('');
+let fotoTmp = null;
+function comprimir(file){
+  return new Promise((res,rej) => {
+    const r = new FileReader();
+    r.onload = () => {
+      const im = new Image();
+      im.onload = () => {
+        const M = 1280, k = Math.min(1, M/Math.max(im.width, im.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(im.width*k); c.height = Math.round(im.height*k);
+        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+        res(c.toDataURL('image/jpeg', 0.72));
+      };
+      im.onerror = rej; im.src = r.result;
+    };
+    r.onerror = rej; r.readAsDataURL(file);
+  });
+}
+$('#f_file').onchange = async e => {
+  const f = e.target.files[0]; if(!f) return;
+  try{ fotoTmp = await comprimir(f); $('#f_prev').src = fotoTmp; $('#f_prev').style.display='block'; }
+  catch(_){ toast('Não foi possível ler a foto'); }
+  e.target.value = '';
+};
+$('#f_add').onclick = () => {
+  if(!fotoTmp){ toast('Tire ou escolha uma foto primeiro'); return; }
+  S.fotos.push({ id:'f'+Date.now(), eq:$('#f_eq').value, desc:$('#f_desc').value.trim(), img:fotoTmp, hora:agora() });
+  fotoTmp = null; $('#f_prev').style.display='none'; $('#f_desc').value='';
+  renderFotos(); salvarRascunho(); toast('Foto adicionada');
+};
+function renderFotos(){
+  $('#nf').textContent = S.fotos.length ? '('+S.fotos.length+')' : '';
+  $('#fotoList').innerHTML = S.fotos.length ? S.fotos.map((f,i) => `
+    <div class="tpi"><img src="${f.img}" alt="">
+      <div class="tx"><div class="t">Foto ${i+1} · ${esc(f.eq)}</div><div class="d">${esc(f.desc) || '<i>Sem descrição</i>'}</div></div>
+      <div class="ac"><button class="btn sm" data-ed="${f.id}">Editar</button><button class="btn sm dng" data-del="${f.id}">Excluir</button></div>
+    </div>`).join('') : '<div class="empty">Nenhuma foto registrada.</div>';
+}
+$('#fotoList').onclick = e => {
+  const d = e.target.dataset;
+  if(d.del && confirm('Excluir esta foto?')){ S.fotos = S.fotos.filter(f => f.id!==d.del); renderFotos(); salvarRascunho(); }
+  if(d.ed){
+    const f = S.fotos.find(x => x.id===d.ed);
+    const n = prompt('Descrição da foto:', f.desc);
+    if(n!==null){ f.desc = n.trim(); renderFotos(); salvarRascunho(); }
+  }
+};
+
+/* ---------- salvar / histórico ---------- */
+$('#bSalvar').onclick = async () => {
+  try{ await kvSet('h:'+S.id, JSON.parse(JSON.stringify(S))); await kvSet('draft', S); toast('Check list salvo no histórico'); }
+  catch(_){ toast('Erro ao salvar: memória do aparelho cheia?'); }
+};
+$('#bNovo').onclick = async () => {
+  if(!confirm('Começar um novo check list? Salve antes se ainda não salvou.')) return;
+  S = novo(); await kvSet('draft', S); carregarCabecalho(); window.scrollTo(0,0);
+};
+const fmtData = d => d ? d.split('-').reverse().join('/') : '';
+async function renderHist(){
+  const keys = (await kv('readonly', st => st.getAllKeys())).filter(k => String(k).startsWith('h:'));
+  const lista = [];
+  for(const k of keys){ const it = await kvGet(k); if(it && it.v) lista.push(it); }
+  lista.sort((a,b) => (b.data+b.hora).localeCompare(a.data+a.hora));
+  $('#histList').innerHTML = lista.length ? lista.map(h => {
+    return `<div class="tpi"><span class="ic">✓</span>
+      <div class="tx"><div class="t">${fmtData(h.data)} · ${esc(h.hora)}</div>
+      <div class="d">${esc(h.resp) || 'Sem responsável'}${h.ordem ? ' · Ordem '+esc(h.ordem) : ''} · ${h.fotos.length} foto(s)</div></div>
+      <div class="ac"><button class="btn sm" data-op="${h.id}">Abrir</button><button class="btn sm dng" data-hd="${h.id}">Excluir</button></div></div>`;
+  }).join('') : '<div class="empty">Nenhum check list salvo ainda.</div>';
+}
+$('#histList').onclick = async e => {
+  const d = e.target.dataset;
+  if(d.op){
+    S = await kvGet('h:'+d.op); await kvSet('draft', S); carregarCabecalho();
+    document.querySelector('.menu button[data-v="fill"]').click(); toast('Check list aberto');
+  }
+  if(d.hd && confirm('Excluir este check list do histórico?')){ await kvDel('h:'+d.hd); renderHist(); }
+};
+
+/* ---------- relatórios ---------- */
+function logoHTML(){ return `<img src="logo.png" alt="" onerror="this.outerHTML='<span class=ltx>belgo</span>'">`; }
+function cabRel(titulo){
+  return `<div class="rh"><div style="width:60px"></div><div class="rt">${titulo}</div>${logoHTML()}</div>
+  <div class="ri"><div class="r1">Responsável pelo preenchimento do check list: <span>${esc(S.resp)}</span></div>
+  <div>Hora: <span>${esc(S.hora)}</span></div><div>Data: <span>${fmtData(S.data)}</span></div><div>Ordem: <span>${esc(S.ordem)}</span></div></div>`;
+}
+function tabela(s){
+  let cols = 1; s.f.forEach(f => cols += (f.t==='sn' || f.t==='z') ? 2 : 1);
+  let h1 = `<th rowspan="2">Equipamento</th>`, h2 = '';
+  s.f.forEach(f => {
+    if(f.t==='sn'){ h1 += `<th colspan="2">${f.l}</th>`; h2 += `<th>${f.ol[0]}</th><th>${f.ol[1]}</th>`; }
+    else if(f.t==='z'){ h1 += `<th colspan="2">${f.l}</th>`; h2 += `<th>Set Point</th><th>Real</th>`; }
+    else h1 += `<th rowspan="2">${f.l}</th>`;
+  });
+  const linhas = s.eqs.map(e => {
+    const d = S.v[s.k][e];
+    let r = `<td class="eqn">${esc(e)}</td>`;
+    s.f.forEach(f => {
+      const na = isNA(s.k,e,f.k);
+      if(f.t==='sn'){
+        if(na){ r += '<td class="na"></td><td class="na"></td>'; return; }
+        f.o.forEach(o => { const m = d[f.k]===o; r += `<td class="${m?'x':''} ${m && f.good && o!==f.good ? 'bad':''}">${m?'X':''}</td>`; });
+      } else if(f.t==='z'){
+        if(na){ r += '<td class="na"></td><td class="na"></td>'; return; }
+        const sp = spZona(e,f.i);
+        r += `<td class="fx">${sp!==null ? sp : esc(d[f.k+'sp'])}</td><td>${esc(d[f.k])}</td>`;
+      } else if(f.t==='fix'){
+        r += `<td class="fx">${esc(SETPOINT[s.k]?.[e] ?? '')}</td>`;
+      } else {
+        r += na ? '<td class="na"></td>' : `<td>${esc(d[f.k])}</td>`;
+      }
+    });
+    return `<tr>${r}</tr>`;
+  }).join('');
+  return `<table><tr><th class="bar" colspan="${cols}">${s.bar}</th></tr><tr>${h1}</tr><tr class="sub">${h2}</tr>${linhas}</table>`;
+}
+function imprimir(html, pagina){
+  $('#pageStyle').textContent = `@page{size:A4 ${pagina};margin:8mm}`;
+  $('#print').innerHTML = html;
+  const imgs = [...$('#print').querySelectorAll('img')];
+  Promise.all(imgs.map(i => i.complete ? 1 : new Promise(r => { i.onload = i.onerror = r; }))).then(() => setTimeout(() => window.print(), 150));
+}
+$('#bRel').onclick = () => {
+  const altas = SECOES.filter(s => !s.low), baixas = SECOES.filter(s => s.low);
+  const obsLinhas = (S.obs || '').split('\n');
+  while(obsLinhas.length < 12) obsLinhas.push('');
+  const html = `<div class="rp">
+    ${cabRel('CHECK LIST DE INSPEÇÃO DIÁRIA COMBUSTÃO - GCM Utilidades')}
+    ${altas.map(tabela).join('')}
+    <div class="low">
+      <div>${baixas.map(tabela).join('')}</div>
+      <div class="obs"><div class="ot">Observações e pendências</div>${obsLinhas.map(l => `<div class="ol">${esc(l)}</div>`).join('')}</div>
+    </div>
+    <div class="ft">Gerado pelo app Check List Combustão em ${new Date().toLocaleString('pt-BR')}${S.fotos.length ? ' · '+S.fotos.length+' foto(s) no relatório fotográfico' : ''}</div>
+  </div>`;
+  imprimir(html, 'landscape');
+};
+$('#bRelF').onclick = () => {
+  if(!S.fotos.length){ toast('Nenhuma foto registrada'); return; }
+  const html = `<div class="rp">
+    ${cabRel('RELATÓRIO FOTOGRÁFICO - CHECK LIST COMBUSTÃO - GCM Utilidades')}
+    <div class="fgrid">${S.fotos.map((f,i) => `<div class="fcell"><img src="${f.img}" alt="">
+      <div class="fc1">Foto ${i+1} · ${esc(f.eq)}</div><div class="fc2">${esc(f.desc) || '—'}</div></div>`).join('')}</div>
+  </div>`;
+  imprimir(html, 'portrait');
+};
+
+/* ---------- toast e início ---------- */
+let tT;
+function toast(m){ const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tT); tT = setTimeout(() => t.classList.remove('on'), 2200); }
+
+(async () => {
+  try{
+    const d = await kvGet('draft');
+    if(d && d.v){ SECOES.forEach(s => { d.v[s.k] = d.v[s.k] || {}; s.eqs.forEach(e => d.v[s.k][e] = d.v[s.k][e] || {}); }); d.fotos = d.fotos || []; S = d; }
+  }catch(_){ toast('Armazenamento indisponível neste navegador'); }
+  carregarCabecalho();
+})();
+</script>
+</body>
+</html>
