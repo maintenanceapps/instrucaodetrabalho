@@ -6,7 +6,6 @@
 <meta name="theme-color" content="#153645">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Coleta de Fotos">
-<link rel="apple-touch-icon" href="logo.png">
 <title>Coleta de Fotos</title>
 <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
 <style>
@@ -16,9 +15,6 @@ html,body{margin:0}
 body{font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:14px;padding-bottom:70px}
 .top{position:sticky;top:0;z-index:20;background:var(--brand);color:#fff;border-bottom:3px solid var(--accent)}
 .top .bar{display:flex;align-items:center;gap:10px;padding:7px 12px}
-.top .lg{height:38px;min-width:38px;display:flex;align-items:center;justify-content:center}
-.top .lg img{height:38px;display:block;border-radius:6px}
-.top .lg .txt{color:#fff;font-weight:700;font-size:15px}
 .top h1{font-size:15px;margin:0;font-weight:600;line-height:1.2}
 .top h1 small{display:block;font-size:11px;font-weight:400;opacity:.8}
 .salvo{margin-left:auto;font-size:11px;color:var(--accent);white-space:nowrap}
@@ -72,7 +68,6 @@ input:focus,textarea:focus{outline:2px solid var(--brand2);border-color:var(--br
 <body>
 <header class="top">
   <div class="bar">
-    <div class="lg"><img src="logo.png" alt="" onerror="this.outerHTML='<span class=txt>belgo</span>'"></div>
     <h1>Coleta de Fotos<small id="subt">Inspeção por equipamento</small></h1>
     <div class="salvo" id="salvo"></div>
   </div>

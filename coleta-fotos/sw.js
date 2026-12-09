@@ -1,7 +1,7 @@
 // Coleta de Fotos - funciona sem internet depois da primeira abertura
-const CACHE = "coleta-fotos-v1";
+const CACHE = "coleta-fotos-v2";
 const PPTX = "https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js";
-const ARQUIVOS = ["./", "./index.html", "./logo.png"];
+const ARQUIVOS = ["./", "./index.html"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(async c => {
     await c.addAll(ARQUIVOS);
