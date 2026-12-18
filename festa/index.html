@@ -340,6 +340,16 @@ pre{background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px;
   }
   ['gesturestart','gesturechange','gestureend'].forEach(function(ev){document.addEventListener(ev,function(e){e.preventDefault()},{passive:false})});
   document.addEventListener('touchmove',function(e){if(e.touches&&e.touches.length>1)e.preventDefault()},{passive:false});
+  var VER=3; /*festa-ver:3*/
+  function checaVersao(){
+    if(!/github\.io$/.test(location.hostname))return;
+    fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){
+      var m=t.match(/festa-ver:(\d+)/);
+      if(m&&+m[1]>VER)location.replace(location.pathname+'?v='+m[1]);
+    }).catch(function(){});
+  }
+  checaVersao();
+  document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')checaVersao()});
   var h=window.claude&&window.claude.hot;
   if(h&&h.ready){h.ready(function(d){init(d)})}else{init(null)}
 })();
