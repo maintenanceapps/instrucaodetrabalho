@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Festa">
+<meta name="theme-color" content="#153645">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Calculadora da Festa</title>
+<meta name="claude:search" content="Calculadora de gastos de festa para celular. Lança bebidas por unidade ou caixa, compara com o pedido, desconta do saldo, avisa quando está acabando e gera relatório em texto para o WhatsApp. Parecido com uma comanda ou contador de bar.">
+<style>
+:root{--brand:#153645;--brand2:#2f7d86;--accent:#c8a23c;--bg:#eef2f3;--line:#d6dde4;--muted:#5a6876;--ink:#18232e;--ok:#2f7d4f;--bad:#b3261e}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+input,select,textarea{font-size:16px!important}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Segoe UI",system-ui,-apple-system,sans-serif;font-size:14px;padding-bottom:env(safe-area-inset-bottom)}
+button{font-family:inherit;cursor:pointer;touch-action:manipulation}
+input{font-family:inherit}
+.lbl{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-weight:700}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{position:sticky;top:0;z-index:10;background:var(--brand);color:#fff;border-bottom:3px solid var(--accent);padding:calc(8px + env(safe-area-inset-top)) 12px 10px}
+.hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.hd h1{margin:0;font-size:15px;font-weight:600}
+.hd .bt{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:6px;font-size:12.5px;padding:5px 9px}
+.hd .bt.on{background:#fff;color:var(--brand)}
+.kpi{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:8px;align-items:end}
+.kpi .v{font-size:15px;font-weight:700}
+.kpi .v.big{font-size:22px}
+.v.warn{color:#ffd978}.v.bad{color:#ffb4ab}
+.bar{height:5px;background:rgba(255,255,255,.2);border-radius:3px;margin-top:8px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent);width:0;transition:width .2s}
+#alerta{display:none;margin-top:8px;border-radius:6px;padding:6px 9px;font-size:12.5px;font-weight:600}
+#alerta.warn{display:block;background:#fff4d6;color:#7a5200}
+#alerta.bad{display:block;background:#fde4e2;color:var(--bad)}
+.saldoed{display:none;align-items:center;gap:8px;margin-top:8px;font-size:12px}
+.edit .saldoed{display:flex}
+.saldoed input{width:130px;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.12);color:#fff;border-radius:6px;padding:6px 8px;font-size:14px}
+</style>
+<div class="top" id="topo">
+  <div class="hd">
+    <h1>Calculadora da Festa</h1>
+    <button class="bt" id="btnEdit" type="button">Editar</button>
+  </div>
+  <div class="kpi">
+    <div><div class="lbl">Saldo restante</div><div class="v big" id="kRest">R$ 0,00</div></div>
+    <div><div class="lbl">Gasto</div><div class="v" id="kGasto">R$ 0,00</div></div>
+    <div><div class="lbl">Extra</div><div class="v" id="kExtra">R$ 0,00</div></div>
+  </div>
+  <div class="bar"><i id="barra"></i></div>
+  <div class="saldoed"><label for="saldo">Saldo inicial (R$)</label><input id="saldo" type="number" inputmode="decimal" step="0.01" min="0"></div>
+  <div id="alerta" role="status"></div>
+</div>
+
+<style>
+main{max-width:560px;margin:0 auto;padding:10px 10px 90px}
+.grp{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-weight:700;margin:14px 2px 6px}
+.list{background:#fff;border:1px solid var(--line);border-radius:8px}
+.it{padding:9px 10px;border-bottom:1px solid var(--line)}
+.it:last-child{border-bottom:0}
+.r1{display:flex;align-items:baseline;gap:8px}
+.r1 b{flex:1;min-width:0;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.r1 .tt{font-size:13px;font-weight:700;color:var(--brand)}
+.r2{font-size:12.5px;color:var(--muted);margin-top:1px}
+.r2 .pos{color:var(--bad);font-weight:600}
+.r2 .neg{color:var(--ok);font-weight:600}
+.ctl{display:flex;gap:6px;margin-top:7px;align-items:center}
+.ctl button{flex:1;height:44px;border-radius:6px;border:1px solid var(--line);background:#fff;font-size:19px;font-weight:600;color:var(--brand)}
+.ctl button.mais{background:var(--brand);color:#fff;border-color:var(--brand)}
+.ctl button.cx{font-size:14px}
+.ctl button.cx.mais{background:var(--accent);border-color:var(--accent);color:var(--brand)}
+.ctl button:active{transform:scale(.96)}
+.ctl input{width:64px;flex:0 0 64px;height:44px;text-align:center;font-size:18px;font-weight:700;border:1px solid var(--line);border-radius:6px;color:var(--ink)}
+.ed{display:none;gap:8px;align-items:center;margin-top:7px;font-size:12.5px;color:var(--muted)}
+.edit .ed{display:flex}
+.ed input{width:84px;border:1px solid var(--line);border-radius:6px;padding:6px;font-size:13px;text-align:right}
+.ed .del{margin-left:auto;border:1px solid #f0c9c5;background:#fff;color:var(--bad);border-radius:6px;padding:6px 10px;font-size:12.5px}
+.flash{animation:fl .35s}
+@keyframes fl{from{background:#fff6d8}to{background:#fff}}
+</style>
+<main>
+<div class="grp">Lançamentos</div>
+<div class="list" id="lista"></div>
+
+<style>
+.add{display:none;gap:6px;margin-top:8px}
+.edit .add{display:flex}
+.add input{border:1px solid var(--line);border-radius:6px;padding:9px;font-size:14px;min-width:0}
+.add #nNome{flex:1}.add #nPreco{width:80px}
+.btn{border:0;background:var(--brand2);color:#fff;border-radius:6px;padding:9px 12px;font-size:14px;font-weight:600}
+.btn.ghost{background:#fff;color:var(--brand);border:1px solid var(--line)}
+.acoes{display:flex;gap:8px}
+.acoes .btn{flex:1}
+.hist{font-size:12.5px}
+.hist .h{display:flex;gap:8px;padding:6px 10px;border-bottom:1px solid var(--line)}
+.hist .h:last-child{border-bottom:0}
+.hist .h span:first-child{color:var(--muted);width:42px}
+.hist .h .p{color:var(--bad);font-weight:600}.hist .h .m{color:var(--ok);font-weight:600}
+.hist .vz{padding:8px 10px;color:var(--muted)}
+pre{background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px;font-size:12.5px;white-space:pre-wrap;margin:8px 0 0;font-family:ui-monospace,Menlo,monospace}
+#msg{font-size:12.5px;color:var(--muted);margin-top:6px;min-height:16px}
+.reset{display:none;margin-top:8px}
+.edit .reset{display:flex}
+</style>
+<div class="add">
+  <input id="nNome" placeholder="Novo item" autocomplete="off">
+  <input id="nPreco" type="number" inputmode="decimal" step="0.01" min="0" placeholder="R$ un.">
+  <button class="btn" id="btnAdd" type="button">Adicionar</button>
+</div>
+<div class="acoes reset"><button class="btn ghost" id="btnReset" type="button">Voltar ao pedido inicial</button></div>
+
+<div class="grp">Relatório (WhatsApp)</div>
+<div class="acoes">
+  <button class="btn" id="btnCopiar" type="button">Copiar relatório</button>
+  <button class="btn ghost" id="btnVer" type="button">Ver</button>
+</div>
+<div id="msg"></div>
+<pre id="rel" hidden></pre>
+
+<div class="grp">Últimos lançamentos</div>
+<div class="list hist" id="hist"></div>
+</main>
+
+<style>
+.undo{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));z-index:20;background:var(--brand);color:#fff;border:2px solid var(--accent);border-radius:8px;padding:10px 16px;font-size:14px;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.2);display:none;max-width:92vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.undo.on{display:block}
+</style>
+<button class="undo" id="btnUndo" type="button">↶ Desfazer</button>
+
+<script>
+(function(){
+  var KEY='festa-calc-v9';
+  var padrao={v:9,saldo:6710.64,itens:[
+    {id:'heineken',nome:'Heineken 600 ml',preco:14,qtd:288,ped:288,cx:24},
+    {id:'original',nome:'Original 600 ml',preco:13,qtd:0,ped:0,cx:24},
+    {id:'refri',nome:'Refrigerante 1,5 L',preco:12,qtd:30,ped:30},
+    {id:'agua',nome:'Água',preco:4,qtd:80,ped:80},
+    {id:'suco',nome:'Suco',preco:12,qtd:30,ped:30},
+    {id:'ice',nome:'Beats / Ice',preco:12,qtd:30,ped:30},
+    {id:'longneck',nome:'Heineken long neck (sem álcool)',preco:12,qtd:12,ped:12},
+    {id:'espaco',nome:'Espaço',preco:300,qtd:1,ped:1}
+  ],log:[]};
+  var S,edit=false,nivelAnt='ok';
+  var $=function(i){return document.getElementById(i)};
+  function brl(n){return (n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}
+  function num(v){var n=parseFloat(String(v).replace(',','.'));return isFinite(n)&&n>0?n:0}
+  function clone(o){return JSON.parse(JSON.stringify(o))}
+  function carregar(d){
+    if(d&&d.v===9&&d.itens){S=d;return}
+    try{var r=localStorage.getItem(KEY);if(r){var x=JSON.parse(r);if(x&&x.v===9){S=x;return}}}catch(e){}
+    S=clone(padrao);
+  }
+  function salvar(){
+    try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+  }
+  try{window.claude&&window.claude.hot&&window.claude.hot.snapshot(function(){return clone(S)})}catch(e){}
+  function item(id){for(var i=0;i<S.itens.length;i++)if(S.itens[i].id===id)return S.itens[i];return null}
+  function hora(t){var d=new Date(t);return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)}
+
+  function lancar(id,delta){
+    var it=item(id);if(!it)return;
+    var novo=Math.max(0,it.qtd+delta);delta=novo-it.qtd;if(!delta)return;
+    it.qtd=novo;
+    S.log.unshift({id:id,d:delta,t:Date.now()});if(S.log.length>200)S.log.length=200;
+    salvar();render(id);mostrarUndo();
+    try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}
+  }
+  var undoTimer;
+  function mostrarUndo(){
+    var u=$('btnUndo'),l=S.log[0];if(!l){u.className='undo';return}
+    var it=item(l.id);
+    u.textContent='↶ Desfazer '+(l.d>0?'+':'')+l.d+' '+(it?it.nome:'');
+    u.className='undo on';clearTimeout(undoTimer);undoTimer=setTimeout(function(){u.className='undo'},5000);
+  }
+  function desfazer(){
+    var l=S.log.shift();if(!l)return;
+    var it=item(l.id);if(it)it.qtd=Math.max(0,it.qtd-l.d);
+    salvar();render(l.id);$('btnUndo').className='undo';showMsg('Lançamento desfeito.');
+  }
+
+  function totais(){
+    var g=0,ped=0;
+    S.itens.forEach(function(i){g+=i.qtd*i.preco;ped+=(i.ped||0)*i.preco});
+    return {gasto:g,extra:g-ped,rest:S.saldo-g};
+  }
+
+  function linha(it){
+    var d=document.createElement('div');d.className='it';d.dataset.id=it.id;
+    var cx=it.cx?('<button type="button" class="cx menos" data-d="-'+it.cx+'">−'+it.cx+'</button>'):'';
+    var cxm=it.cx?('<button type="button" class="cx mais" data-d="'+it.cx+'">+'+it.cx+'</button>'):'';
+    d.innerHTML='<div class="r1"><b></b><span class="tt"></span></div><div class="r2"></div>'+
+      '<div class="ctl">'+cx+'<button type="button" class="menos" data-d="-1">−</button>'+
+      '<input type="number" inputmode="numeric" min="0" aria-label="quantidade">'+
+      '<button type="button" class="mais" data-d="1">+</button>'+cxm+'</div>'+
+      '<div class="ed">R$ un. <input class="pr" type="number" inputmode="decimal" step="0.01" min="0">'+
+      'Pedido <input class="pd" type="number" inputmode="numeric" min="0">'+
+      '<button type="button" class="del">Remover</button></div>';
+    d.querySelector('b').textContent=it.nome;
+    d.querySelectorAll('.ctl button').forEach(function(b){b.addEventListener('click',function(){lancar(it.id,parseInt(b.dataset.d,10))})});
+    var q=d.querySelector('.ctl input');
+    q.addEventListener('focus',function(){q.select()});
+    q.addEventListener('change',function(){lancar(it.id,Math.round(num(q.value))-it.qtd);render(it.id)});
+    var pr=d.querySelector('.pr');pr.value=it.preco||'';
+    pr.addEventListener('change',function(){it.preco=num(pr.value);salvar();render()});
+    var pd=d.querySelector('.pd');pd.value=it.ped||0;
+    pd.addEventListener('change',function(){it.ped=Math.round(num(pd.value));salvar();render()});
+    var del=d.querySelector('.del');
+    del.addEventListener('click',function(){
+      if(del.dataset.c!=='1'){del.dataset.c='1';del.textContent='Confirmar';setTimeout(function(){del.dataset.c='';del.textContent='Remover'},3000);return}
+      S.itens=S.itens.filter(function(x){return x!==it});salvar();render();
+    });
+    atualizaLinha(d,it);
+    return d;
+  }
+  function atualizaLinha(d,it){
+    d.querySelector('.tt').textContent=brl(it.qtd*it.preco);
+    var q=d.querySelector('.ctl input');if(document.activeElement!==q)q.value=it.qtd;
+    var dif=it.qtd-(it.ped||0),txt=brl(it.preco)+' un.';
+    if(it.cx)txt+=' · '+Math.floor(it.qtd/it.cx)+' cx + '+(it.qtd%it.cx);
+    txt+=' · pedido '+(it.ped||0);
+    var r2=d.querySelector('.r2');r2.textContent=txt;
+    if(dif){var s=document.createElement('span');s.className=dif>0?'pos':'neg';s.textContent=' · '+(dif>0?'+':'')+dif+(dif>0?' extra':' a menos');r2.appendChild(s)}
+  }
+
+  function render(flashId){
+    var lista=$('lista');
+    var ids=Array.prototype.map.call(lista.children,function(c){return c.dataset.id}).join();
+    if(ids!==S.itens.map(function(i){return i.id}).join()){
+      lista.innerHTML='';S.itens.forEach(function(it){lista.appendChild(linha(it))});
+    }else{
+      Array.prototype.forEach.call(lista.children,function(c){
+        var it=item(c.dataset.id);atualizaLinha(c,it);
+        c.querySelector('.pr').value=it.preco||'';c.querySelector('.pd').value=it.ped||0;
+        if(flashId&&c.dataset.id===flashId){c.classList.remove('flash');void c.offsetWidth;c.classList.add('flash')}
+      });
+    }
+    var t=totais();
+    $('kRest').textContent=brl(t.rest);$('kGasto').textContent=brl(t.gasto);
+    $('kExtra').textContent=(t.extra>0?'+':'')+brl(t.extra);
+    var uso=S.saldo>0?t.gasto/S.saldo*100:0;
+    $('barra').style.width=Math.min(100,uso)+'%';
+    var al=$('alerta'),nivel='ok',k=$('kRest');
+    k.className='v big';al.className='';al.textContent='';
+    if(S.saldo>0){
+      if(t.rest<0){nivel='bad';k.className='v big bad';al.className='bad';al.textContent='⚠ Estourou o saldo em '+brl(-t.rest)}
+      else if(uso>=90){nivel='warn';k.className='v big warn';al.className='warn';
+        var h=item('heineken'),o=item('original'),dica=[];
+        if(h&&h.preco)dica.push(Math.floor(t.rest/h.preco)+' Heineken');
+        if(o&&o.preco)dica.push(Math.floor(t.rest/o.preco)+' Original');
+        al.textContent='! Já usou '+Math.round(uso)+'% do saldo'+(dica.length?' · ainda cabem '+dica.join(' ou '):'')}
+    }
+    if(nivel!=='ok'&&nivel!==nivelAnt){try{navigator.vibrate&&navigator.vibrate(nivel==='bad'?[200,100,200]:120)}catch(e){}}
+    nivelAnt=nivel;
+    if(document.activeElement!==$('saldo'))$('saldo').value=S.saldo||'';
+    renderHist();
+    if(!$('rel').hidden)$('rel').textContent=relatorio();
+  }
+  function renderHist(){
+    var h=$('hist');h.innerHTML='';
+    var l=S.log.slice(0,8);
+    if(!l.length){h.innerHTML='<div class="vz">Nenhum lançamento ainda.</div>';return}
+    l.forEach(function(x){
+      var it=item(x.id),r=document.createElement('div');r.className='h';
+      r.innerHTML='<span></span><span class="'+(x.d>0?'p':'m')+'"></span><span></span>';
+      r.children[0].textContent=hora(x.t);
+      r.children[1].textContent=(x.d>0?'+':'')+x.d;
+      r.children[2].textContent=it?it.nome:'(removido)';
+      h.appendChild(r);
+    });
+  }
+  function relatorio(){
+    var t=totais(),L=['*Festa da Manutenção — '+new Date().toLocaleDateString('pt-BR')+'*',''];
+    S.itens.forEach(function(i){
+      if(!i.qtd&&!i.ped)return;
+      var dif=i.qtd-(i.ped||0);
+      L.push('• '+i.nome+': '+i.qtd+' × '+brl(i.preco)+' = '+brl(i.qtd*i.preco)+(dif?' ('+(dif>0?'+':'')+dif+' vs pedido)':''));
+    });
+    L.push('','Total gasto: '+brl(t.gasto));
+    if(t.extra)L.push('Extra sobre o pedido: '+(t.extra>0?'+':'')+brl(t.extra));
+    L.push('Saldo inicial: '+brl(S.saldo),'Saldo restante: '+brl(t.rest));
+    return L.join('\n');
+  }
+  var msgT;
+  function showMsg(m){var e=$('msg');e.textContent=m;clearTimeout(msgT);msgT=setTimeout(function(){e.textContent=''},3500)}
+
+  function init(d){
+    carregar(d);
+    $('btnEdit').addEventListener('click',function(){
+      edit=!edit;document.body.classList.toggle('edit',edit);
+      this.textContent=edit?'Concluir':'Editar';this.classList.toggle('on',edit);
+    });
+    $('saldo').addEventListener('change',function(){S.saldo=num(this.value);salvar();render()});
+    $('btnUndo').addEventListener('click',desfazer);
+    $('btnAdd').addEventListener('click',function(){
+      var n=$('nNome').value.trim();if(!n){showMsg('Digite o nome do item.');return}
+      S.itens.push({id:'x'+Date.now(),nome:n,preco:num($('nPreco').value),qtd:0,ped:0});
+      $('nNome').value='';$('nPreco').value='';salvar();render();
+    });
+    $('btnReset').addEventListener('click',function(){
+      var b=this;
+      if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Toque de novo para confirmar';setTimeout(function(){b.dataset.c='';b.textContent='Voltar ao pedido inicial'},3000);return}
+      S=clone(padrao);salvar();render();b.dataset.c='';b.textContent='Voltar ao pedido inicial';showMsg('Voltou ao pedido inicial.');
+    });
+    $('btnVer').addEventListener('click',function(){var p=$('rel');p.hidden=!p.hidden;this.textContent=p.hidden?'Ver':'Ocultar';p.textContent=relatorio()});
+    $('btnCopiar').addEventListener('click',function(){
+      var txt=relatorio();
+      function mostra(){var p=$('rel');p.hidden=false;p.textContent=txt;$('btnVer').textContent='Ocultar';showMsg('Não deu para copiar; selecione o texto abaixo.')}
+      try{navigator.clipboard.writeText(txt).then(function(){showMsg('Relatório copiado. É só colar no WhatsApp.')},mostra)}catch(e){mostra()}
+    });
+    render();
+  }
+  ['gesturestart','gesturechange','gestureend'].forEach(function(ev){document.addEventListener(ev,function(e){e.preventDefault()},{passive:false})});
+  document.addEventListener('touchmove',function(e){if(e.touches&&e.touches.length>1)e.preventDefault()},{passive:false});
+  var h=window.claude&&window.claude.hot;
+  if(h&&h.ready){h.ready(function(d){init(d)})}else{init(null)}
+})();
+</script>
+</body>
+</html>
