@@ -88,7 +88,9 @@ summary .cnt.done{background:var(--okbg);color:var(--ok)}
 .toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);background:var(--ink);color:#fff;font-size:13px;padding:7px 14px;border-radius:6px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30}
 .toast.on{opacity:1}
 .pdfbox{display:none;position:fixed;left:10px;right:10px;bottom:64px;z-index:25;background:#fff;border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:8px;padding:10px 12px;box-shadow:0 4px 14px rgba(0,0,0,.12)}
-.pdfbox.on{display:flex;gap:10px;align-items:center}
+.pdfbox.on{display:flex;flex-wrap:wrap;gap:9px 10px;align-items:flex-start}
+.pdfbox .ba{flex:1 0 100%;display:flex;gap:6px}
+.pdfbox .ba .btn{flex:1;padding:10px 6px;font-size:14px;text-align:center;text-decoration:none}
 .pdfbox .tx{flex:1;min-width:0;font-size:12.5px;color:var(--muted)}
 .pdfbox .tx b{display:block;font-size:14px;color:var(--ink);word-break:break-all}
 .modal{display:none;position:fixed;inset:0;z-index:40;background:rgba(21,54,69,.45);align-items:center;justify-content:center;padding:16px}
@@ -179,8 +181,8 @@ summary .cnt.done{background:var(--okbg);color:var(--ok)}
 </div>
 <div class="pdfbox" id="pdfBox"><span class="ic" style="flex:0 0 20px;height:20px;border-radius:50%;background:var(--okbg);color:var(--ok);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700">✓</span>
   <div class="tx"><b id="pdfNome"></b><span id="pdfInfo">Check list salvo no histórico.</span></div>
-  <button class="btn acc sm" id="pdfComp">Salvar / enviar PDF</button>
-  <button class="btn sm" id="pdfFechar">✕</button></div>
+  <button class="btn sm" id="pdfFechar">✕</button>
+  <div class="ba"><a class="btn acc" id="pdfBaixar">Baixar PDF</a><button class="btn" id="pdfComp">Enviar</button></div></div>
 <div class="modal" id="modal"><div class="mbox">
   <div class="mt" id="mTxt"></div>
   <textarea id="mInput" rows="3"></textarea>
@@ -649,30 +651,37 @@ function tabPDF(C, P, s, L, x, y){
   return yy;
 }
 function nomeArq(prefixo){ return `${prefixo}_${S.data||hoje()}_${(S.hora||'').replace(':','h')}.pdf`; }
-let ultimoPDF = null;
-function baixarArquivo(arq){
-  const url = URL.createObjectURL(arq);
-  const a = document.createElement('a'); a.href = url; a.download = arq.name;
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 60000);
-}
+/* iPhone/iPad: a tela de compartilhar tem "Salvar em Arquivos", então o PDF sai por ela.
+   Android e computador: essa tela não salva no aparelho (e o navegador da Samsung recusa PDF),
+   então o PDF é baixado por um link de verdade, que funciona com o toque do usuário. */
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+let ultimoPDF = null, urlPDF = null;
+const pdfInfo = m => { $('#pdfInfo').textContent = m; };
 async function compartilharPDF(){
   if(!ultimoPDF) return;
-  const pode = navigator.canShare && navigator.canShare({files:[ultimoPDF]});
-  if(pode){
-    try{ await navigator.share({files:[ultimoPDF], title:ultimoPDF.name}); return 'ok'; }
-    catch(e){ return e && e.name === 'AbortError' ? 'cancelou' : 'bloqueado'; }
-  }
-  baixarArquivo(ultimoPDF); return 'baixou';
+  try{ await navigator.share({files:[ultimoPDF], title:ultimoPDF.name}); return 'ok'; }
+  catch(e){ return e && e.name === 'AbortError' ? 'cancelou' : 'bloqueado'; }
 }
 async function entregarPDF(doc, nome){
   const bytes = await doc.save();
   ultimoPDF = new File([bytes], nome, {type:'application/pdf'});
+  if(urlPDF) URL.revokeObjectURL(urlPDF);
+  urlPDF = URL.createObjectURL(ultimoPDF);
+  const bx = $('#pdfBaixar'), env = $('#pdfComp');
+  const envia = !!(navigator.share && navigator.canShare && navigator.canShare({files:[ultimoPDF]})), soEnviar = IOS && envia;
+  bx.href = urlPDF; bx.download = nome; bx.hidden = soEnviar;
+  env.hidden = !envia; env.classList.toggle('acc', soEnviar); env.textContent = soEnviar ? 'Salvar / enviar PDF' : 'Enviar';
   $('#pdfNome').textContent = nome;
-  $('#pdfInfo').textContent = 'Check list salvo no histórico. Toque em Salvar / enviar PDF para guardar em Arquivos ou mandar no WhatsApp.';
   $('#pdfBox').classList.add('on');
-  const r = await compartilharPDF();
-  if(r === 'baixou') $('#pdfInfo').textContent = 'Check list salvo no histórico e PDF baixado na pasta Downloads.';
+  if(soEnviar){
+    pdfInfo('Check list salvo no histórico. Toque em Salvar / enviar PDF para guardar em Arquivos ou mandar no WhatsApp.');
+    await compartilharPDF();
+  } else if(!navigator.userActivation || navigator.userActivation.isActive){
+    pdfInfo('Check list salvo no histórico. O PDF vai para a pasta Downloads. Se não baixou, toque em Baixar PDF.');
+    bx.click();
+  } else { /* demorou para gerar: o navegador só baixa com um novo toque */
+    pdfInfo('Check list salvo no histórico. Toque em Baixar PDF para guardar na pasta Downloads.');
+  }
 }
 async function gerar(btn, fn){
   if(btn.disabled) return;
@@ -738,7 +747,12 @@ $('#bPDF').onclick = e => gerar(e.currentTarget, async () => {
   if(S.fotos.length) await pdfFotos(C);
   await entregarPDF(C.doc, nomeArq('CheckList_Combustao'));
 });
-$('#pdfComp').onclick = () => compartilharPDF();
+$('#pdfComp').onclick = async () => {
+  if(await compartilharPDF() === 'bloqueado'){
+    $('#pdfBaixar').hidden = false;
+    pdfInfo('Este navegador não deixou enviar o PDF direto. Toque em Baixar PDF e anexe o arquivo da pasta Downloads no WhatsApp.');
+  }
+};
 $('#pdfFechar').onclick = () => $('#pdfBox').classList.remove('on');
 
 /* ---------- toast e início ---------- */
