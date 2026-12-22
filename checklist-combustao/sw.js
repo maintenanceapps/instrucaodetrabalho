@@ -1,5 +1,5 @@
 // Check List Combustão - funciona sem internet depois da primeira abertura
-const CACHE = "checklist-combustao-v2";
+const CACHE = "checklist-combustao-v3";
 const ARQUIVOS = ["./", "./index.html", "./pdf-lib.min.js", "./logo.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARQUIVOS.map(u => new Request(u, {cache: "reload"})))).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => {

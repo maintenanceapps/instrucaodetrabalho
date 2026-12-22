@@ -98,6 +98,16 @@ summary .cnt.done{background:var(--okbg);color:var(--ok)}
 .mbox{background:#fff;border-radius:8px;border-top:3px solid var(--accent);padding:14px;width:100%;max-width:420px}
 .mbox .mt{font-size:14px;font-weight:600;margin-bottom:8px}
 .mbox textarea{display:none}.mbox.inp textarea{display:block}
+/* foto em tela cheia */
+.tpi img[data-ver]{cursor:pointer}
+.vf{display:none;position:fixed;inset:0;z-index:50;background:#0d1a21;flex-direction:column}
+.vf.on{display:flex}
+.vf .vt{display:flex;gap:10px;align-items:flex-start;background:var(--brand);color:#fff;border-bottom:3px solid var(--accent);padding:calc(9px + env(safe-area-inset-top)) 12px 9px}
+.vf .vt .tx{flex:1;min-width:0;font-size:14px;font-weight:600}
+.vf .vt small{display:block;font-size:12.5px;font-weight:400;opacity:.85;margin-top:2px;max-height:5.5em;overflow:auto}
+.vf .vt .btn{padding:8px 13px;font-size:14px}
+.vf .vi{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+.vf .vi img{max-width:100%;max-height:100%}
 </style>
 </head>
 <body>
@@ -188,6 +198,9 @@ summary .cnt.done{background:var(--okbg);color:var(--ok)}
   <textarea id="mInput" rows="3"></textarea>
   <div class="tools" style="justify-content:flex-end;margin:8px 0 0"><button class="btn" id="mNao">Cancelar</button><button class="btn pri" id="mSim">OK</button></div>
 </div></div>
+<div class="vf" id="vFoto">
+  <div class="vt"><div class="tx"><span id="vTit"></span><small id="vDesc"></small></div><button class="btn" id="vFechar" aria-label="Fechar">✕</button></div>
+  <div class="vi" id="vArea"><img id="vImg" alt=""></div></div>
 <div class="toast" id="toast"></div>
 
 <script src="pdf-lib.min.js"></script>
@@ -265,11 +278,16 @@ const SETPOINT = {
 const NA = {
   ps: { '1833':['z5','z6','ac'], '1704':['z6'] }
 };
+/* Campos que não aparecem na hora de lançar, mas continuam no relatório, em branco */
+const OCULTO = {
+  zn: { '1505 Pb':['tc'], '1510 Pb':['tc'], '1704 Pb':['tc'], '1752 Pb':['tc'] }
+};
 /* ============================================================================ */
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const isNA = (s,e,f) => (NA[s]?.[e] || []).includes(f);
+const isOculto = (s,e,f) => (OCULTO[s]?.[e] || []).includes(f);
 const spZona = (e,i) => SETPOINT.ps?.[e]?.[i] ?? null;
 /* set point: usa o valor digitado; se ainda não mexeu, usa o padrão da folha */
 const spFix = (s,e,k) => { const v = S.v[s][e][k]; return v !== undefined ? v : String(SETPOINT[s]?.[e] ?? ''); };
@@ -313,6 +331,7 @@ function salvarRascunho(){ clearTimeout(saveT); saveT = setTimeout(()=>kvSet('dr
 
 /* ---------- formulário ---------- */
 function campoHTML(s, e, f){
+  if(isOculto(s.k,e,f.k)) return '';
   const val = S.v[s.k][e][f.k];
   const a = `data-s="${s.k}" data-e="${esc(e)}" data-f="${f.k}"`;
   if(isNA(s.k,e,f.k)) return `<div class="fd na"><span>${f.l}</span><div class="fixv">Não se aplica</div></div>`;
@@ -334,7 +353,7 @@ function campoHTML(s, e, f){
   const im = f.t==='n' ? 'inputmode="decimal"' : '';
   return `<label class="fd"><span>${f.l}</span><input ${im} value="${esc(val)}" ${a}></label>`;
 }
-function camposDe(s,e){ return s.f.filter(f => f.t!=='fix' && !isNA(s.k,e,f.k)); }
+function camposDe(s,e){ return s.f.filter(f => f.t!=='fix' && !isNA(s.k,e,f.k) && !isOculto(s.k,e,f.k)); }
 function statusEq(s,e){
   const c = camposDe(s,e), d = S.v[s.k][e];
   const n = c.filter(f => d[f.k]!==undefined && d[f.k]!=='').length;
@@ -460,13 +479,14 @@ $('#f_add').onclick = () => {
 function renderFotos(){
   $('#nf').textContent = S.fotos.length ? '('+S.fotos.length+')' : '';
   $('#fotoList').innerHTML = S.fotos.length ? S.fotos.map((f,i) => `
-    <div class="tpi"><img src="${f.img}" alt="">
+    <div class="tpi"><img src="${f.img}" alt="Abrir foto ${i+1} em tela cheia" data-ver="${f.id}">
       <div class="tx"><div class="t">Foto ${i+1} · ${esc(f.eq)}</div><div class="d">${esc(f.desc) || '<i>Sem descrição</i>'}</div></div>
       <div class="ac"><button class="btn sm" data-ed="${f.id}">Editar</button><button class="btn sm dng" data-del="${f.id}">Excluir</button></div>
     </div>`).join('') : '<div class="empty">Nenhuma foto registrada.</div>';
 }
 $('#fotoList').onclick = async e => {
   const d = e.target.dataset;
+  if(d.ver) verFoto(d.ver);
   if(d.del && await perguntar('Excluir esta foto?', {ok:'Excluir'})){ S.fotos = S.fotos.filter(f => f.id!==d.del); renderFotos(); salvarRascunho(); }
   if(d.ed){
     const f = S.fotos.find(x => x.id===d.ed);
@@ -474,6 +494,17 @@ $('#fotoList').onclick = async e => {
     if(n!==null){ f.desc = n.trim(); renderFotos(); salvarRascunho(); }
   }
 };
+
+/* foto em tela cheia: o botão voltar do Android fecha a foto, sem sair do app */
+function verFoto(id){
+  const i = S.fotos.findIndex(f => f.id===id); if(i<0) return;
+  const f = S.fotos[i];
+  $('#vImg').src = f.img; $('#vTit').textContent = `Foto ${i+1} · ${f.eq}`; $('#vDesc').textContent = f.desc || 'Sem descrição';
+  $('#vFoto').classList.add('on'); history.pushState({foto:1}, '');
+}
+$('#vFechar').onclick = () => history.back();
+$('#vArea').onclick = e => { if(e.target.id !== 'vImg') history.back(); };
+window.addEventListener('popstate', () => $('#vFoto').classList.remove('on'));
 
 /* ---------- janela de confirmação (dentro do app) ---------- */
 function perguntar(texto, o={}){
@@ -639,6 +670,7 @@ function tabPDF(C, P, s, L, x, y){
       const f = c.f;
       if(isNA(s.k,e,f.k)){ P.rect(cx,yy,c.w,L.hr,{fill:escuro}); return; }
       P.rect(cx,yy,c.w,L.hr);
+      if(isOculto(s.k,e,f.k)) return;
       let t = '', o = {size:7};
       if(f.t==='sn'){ const v = f.o[c.o]; if(d[f.k]===v){ t='X'; o.bold=true; if(f.good && v!==f.good) o.color = vermelho; } }
       else if(f.t==='z'){ if(c.o==='sp'){ t = spZ(e,f); o.color = C.rgb(0.25,0.25,0.25); } else t = d[f.k]||''; }
